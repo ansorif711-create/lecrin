@@ -15,6 +15,16 @@ import { Story } from '../types';
 import { STORIES, resolveStoryCover } from '../data/stories';
 
 const BUILT_IN_IDS = new Set(STORIES.map((s) => s.id));
+const ALLOWED_CATEGORIES = new Set([
+  'Romance',
+  'Coming of Age',
+  'Friendship',
+  'School Life',
+  'Slice of Life',
+  'Drama',
+  'Mystery',
+  'Fantasy',
+]);
 
 const clampStr = (val: unknown, maxLen: number): string => {
   if (typeof val !== 'string') return '';
@@ -253,7 +263,7 @@ export async function saveStoryToFirestore(story: Story): Promise<boolean> {
     authorBio: story.authorBio ? clampStr(story.authorBio, 1000) : undefined,
     ownerUid: existingData?.ownerUid || user.uid,
     genre: story.genre ? clampStr(story.genre, 120) : undefined,
-    primaryCategory: story.primaryCategory || 'Romance',
+    primaryCategory: ALLOWED_CATEGORIES.has(story.primaryCategory) ? story.primaryCategory : 'Romance',
     secondaryGenre: story.secondaryGenre ? clampStr(story.secondaryGenre, 100) : undefined,
     tags: Array.isArray(story.tags) ? story.tags.slice(0, 15).map((t) => clampStr(String(t), 40)) : undefined,
     moods: Array.isArray(story.moods) ? story.moods.slice(0, 10).map((m) => clampStr(String(m), 40)) : ['Romantic'],
@@ -352,8 +362,9 @@ export async function syncStoriesToFirestore(
 
   let uploaded = 0;
   for (const story of localStories) {
-    if (deletedIds.has(story.id)) continue;
-    if (existingRemoteIds.has(story.id)) continue;
+    const safeId = story.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
+    if (deletedIds.has(story.id) || deletedIds.has(safeId)) continue;
+    if (existingRemoteIds.has(story.id) || existingRemoteIds.has(safeId)) continue;
     if (!isAdmin && onlyAuthorId && story.authorId !== onlyAuthorId) continue;
     if (!isAdmin && BUILT_IN_IDS.has(story.id)) continue;
 

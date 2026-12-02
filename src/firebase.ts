@@ -83,11 +83,48 @@ export async function testConnection(): Promise<void> {
 
 testConnection();
 
-export async function signInCloudWithGoogle() {
-  googleProvider.setCustomParameters({ prompt: 'select_account' });
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function signInCloudWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
 export async function signOutCloud() {
   return firebaseSignOut(auth);
 }
+
+export function formatFirebaseCloudError(err: unknown, isIndo: boolean = true): string {
+  const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: string }).code) : '';
+  const message = err instanceof Error ? err.message : String(err || '');
+
+  if (code === 'auth/popup-blocked') {
+    return isIndo
+      ? 'Pop-up login Google diblokir oleh browser. Mohon izinkan pop-up untuk situs ini (ikon di bilah alamat) atau buka di tab baru lalu klik lagi.'
+      : 'Google sign-in pop-up was blocked by your browser. Please allow pop-ups for this site and click again.';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return isIndo
+      ? 'Jendela login Google ditutup sebelum selesai. Klik "Hubungkan Sync Cloud" lagi dan pilih akun Google Anda.'
+      : 'Google sign-in window was closed before completing. Click Enable Cloud Sync again to retry.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return isIndo
+      ? `Domain "${host}" belum diizinkan di Firebase Authentication. Tambahkan "${host}" di Firebase Console → Authentication → Settings → Authorized domains.`
+      : `Domain "${host}" is not authorized in Firebase Authentication. Add it under Authorized domains in Firebase Console.`;
+  }
+  if (code === 'auth/network-request-failed') {
+    return isIndo
+      ? 'Koneksi jaringan terganggu saat menghubungi Google. Periksa internet Anda lalu coba lagi.'
+      : 'Network error while connecting to Google. Check your connection and try again.';
+  }
+  if (message.includes('PERMISSION_DENIED') || code === 'permission-denied') {
+    return isIndo
+      ? `Akses Firestore ditolak. Pastikan Anda login Google memakai akun Admin (${ADMIN_CLOUD_EMAIL}).`
+      : `Firestore permission denied. Ensure you sign in with the Admin Google account (${ADMIN_CLOUD_EMAIL}).`;
+  }
+  return isIndo
+    ? `Gagal menghubungkan Sync Cloud: ${code || message || 'Terjadi kesalahan tidak dikenal.'}`
+    : `Failed to connect Cloud Sync: ${code || message || 'Unknown error.'}`;
+}
+

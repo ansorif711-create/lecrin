@@ -29,6 +29,8 @@ interface WriterDashboardProps {
   cloudConnected?: boolean;
   cloudUserEmail?: string;
   cloudSyncing?: boolean;
+  cloudStatus?: { type: 'success' | 'error' | 'warning'; text: string } | null;
+  onDismissCloudStatus?: () => void;
   onConnectCloudSync?: () => void;
   onManualCloudSync?: () => void;
 }
@@ -43,6 +45,8 @@ export const WriterDashboard: React.FC<WriterDashboardProps> = ({
   cloudConnected = false,
   cloudUserEmail,
   cloudSyncing = false,
+  cloudStatus = null,
+  onDismissCloudStatus,
   onConnectCloudSync,
   onManualCloudSync,
 }) => {
@@ -324,7 +328,7 @@ export const WriterDashboard: React.FC<WriterDashboardProps> = ({
                 type="button"
                 onClick={onConnectCloudSync}
                 disabled={cloudSyncing}
-                className="px-3 py-2 border border-[#D5C9B8] bg-white hover:border-[#23201E] text-[#23201E] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="relative z-10 px-3 py-2 border border-[#D5C9B8] bg-white hover:border-[#23201E] active:scale-[0.98] disabled:opacity-60 text-[#23201E] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer transition-all"
               >
                 <span>{cloudSyncing ? (isIndo ? 'Menghubungkan...' : 'Connecting...') : (isIndo ? 'Hubungkan Sync Cloud' : 'Enable Cloud Sync')}</span>
               </button>
@@ -339,6 +343,32 @@ export const WriterDashboard: React.FC<WriterDashboardProps> = ({
             </button>
           </div>
         </header>
+
+        {/* Cloud Sync Status Banner */}
+        {cloudStatus && (
+          <div
+            className={`px-8 py-3 border-b flex items-center justify-between gap-4 text-xs font-medium ${
+              cloudStatus.type === 'success'
+                ? 'bg-[#1C3B2B] text-[#E0F3EA] border-[#2C5741]'
+                : cloudStatus.type === 'warning'
+                  ? 'bg-[#5B4112] text-[#FDF2DC] border-[#825F1C]'
+                  : 'bg-[#5A1D24] text-[#FBE8EA] border-[#822B35]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <span>{cloudStatus.text}</span>
+            </div>
+            {onDismissCloudStatus && (
+              <button
+                type="button"
+                onClick={onDismissCloudStatus}
+                className="text-xs opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Global Notification Banner */}
         {successBanner && (

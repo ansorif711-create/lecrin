@@ -20,7 +20,7 @@ import {
 } from './types';
 import { STORIES, AUTHORS, resolveStoryCover } from './data/stories';
 import { useAuth } from './context/AuthContext';
-import { auth, signInCloudWithGoogle } from './firebase';
+import { auth, ADMIN_CLOUD_EMAIL, signInCloudWithGoogle, formatFirebaseCloudError } from './firebase';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import {
   subscribePublishedStories,
@@ -59,6 +59,22 @@ import { Footer } from './components/Footer';
 export default function App() {
   const { currentUser, allUsers, switchUser, register, logout, addActivity } = useAuth();
   const [currentView, setCurrentView] = useState<ViewMode>('home');
+
+  // Language State (Defaults to 'id' as requested, saved to localStorage)
+  const [language, setLanguage] = useState<'en' | 'id'>(() => {
+    try {
+      const stored = localStorage.getItem('lecrin_reader_lang');
+      if (stored === 'en' || stored === 'id') return stored;
+    } catch (e) {}
+    return 'id';
+  });
+
+  const handleToggleLanguage = (lang: 'en' | 'id') => {
+    setLanguage(lang);
+    try {
+      localStorage.setItem('lecrin_reader_lang', lang);
+    } catch (e) {}
+  };
 
   // Stories Catalog State (Persistent in localStorage to preserve published books)
   const [stories, setStories] = useState<Story[]>(() => {
@@ -148,6 +164,7 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(() => auth.currentUser);
   const [remoteDeletedIds, setRemoteDeletedIds] = useState<Set<string>>(() => new Set());
   const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const mergeWithBuiltInAndCache = React.useCallback(
     (remoteList: Story[], deletedFromCloud: Set<string>) => {
@@ -261,28 +278,82 @@ export default function App() {
   }, [firebaseUser, currentUser?.role, mergeWithBuiltInAndCache]);
 
   const handleManualCloudSync = React.useCallback(async () => {
-    if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+    const isIndo = language === 'id';
+    if (!auth.currentUser || !auth.currentUser.emailVerified) {
+      setCloudStatus({
+        type: 'warning',
+        text: isIndo
+          ? 'Sesi Cloud belum aktif. Klik "Hubungkan Sync Cloud" terlebih dahulu.'
+          : 'Cloud session is not active yet. Click Enable Cloud Sync first.',
+      });
+      return;
+    }
     setCloudSyncing(true);
+    setCloudStatus(null);
     try {
       const ownerAuthorId = currentUser?.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
-      await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
+      const result = await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
+      setCloudStatus({
+        type: 'success',
+        text: isIndo
+          ? result.uploaded > 0
+            ? `Sinkronisasi selesai: ${result.uploaded} buku berhasil disimpan ke Firestore.`
+            : 'Semua buku sudah tersinkronisasi dengan Cloud Firestore.'
+          : result.uploaded > 0
+            ? `Sync complete: ${result.uploaded} stories saved to Firestore.`
+            : 'All stories are already synced with Cloud Firestore.',
+      });
+    } catch (err) {
+      console.error('Manual Cloud Sync error:', err);
+      setCloudStatus({
+        type: 'error',
+        text: formatFirebaseCloudError(err, isIndo),
+      });
     } finally {
       setCloudSyncing(false);
     }
-  }, [stories, remoteDeletedIds, currentUser]);
+  }, [stories, remoteDeletedIds, currentUser, language]);
 
   const handleConnectCloudSync = React.useCallback(async () => {
-    setCloudSyncing(true);
+    const isIndo = language === 'id';
+    setCloudStatus(null);
     try {
-      await signInCloudWithGoogle();
+      // Call signInWithPopup synchronously before setting loading state so browser preserves user gesture
+      const signInPromise = signInCloudWithGoogle();
+      setCloudSyncing(true);
+      const cred = await signInPromise;
+      const email = cred.user?.email || '';
+      if (currentUser?.role === 'admin' && email !== ADMIN_CLOUD_EMAIL) {
+        setCloudStatus({
+          type: 'warning',
+          text: isIndo
+            ? `Anda masuk Google sebagai ${email}, bukan akun Admin Cloud (${ADMIN_CLOUD_EMAIL}). Klik "Hubungkan Sync Cloud" lagi dan pilih akun ${ADMIN_CLOUD_EMAIL}.`
+            : `Signed in as ${email}, which is not the Admin Cloud account (${ADMIN_CLOUD_EMAIL}). Click Enable Cloud Sync again and choose ${ADMIN_CLOUD_EMAIL}.`,
+        });
+        return;
+      }
       const ownerAuthorId = currentUser?.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
-      await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
+      const result = await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
+      setCloudStatus({
+        type: 'success',
+        text: isIndo
+          ? result.uploaded > 0
+            ? `Cloud Sync aktif (${email}) — ${result.uploaded} buku berhasil disinkronkan ke Firestore!`
+            : `Cloud Sync aktif (${email}) — seluruh katalog sudah tersinkron di Firestore.`
+          : result.uploaded > 0
+            ? `Cloud Sync active (${email}) — ${result.uploaded} stories synced to Firestore!`
+            : `Cloud Sync active (${email}) — catalog is synced with Firestore.`,
+      });
     } catch (err) {
       console.error('Google Cloud Sync sign-in error:', err);
+      setCloudStatus({
+        type: 'error',
+        text: formatFirebaseCloudError(err, isIndo),
+      });
     } finally {
       setCloudSyncing(false);
     }
-  }, [stories, remoteDeletedIds, currentUser]);
+  }, [stories, remoteDeletedIds, currentUser, language]);
 
   useEffect(() => {
     if (firebaseUser && firebaseUser.emailVerified && (currentUser?.role === 'admin' || currentUser?.role === 'writer')) {
@@ -313,22 +384,6 @@ export default function App() {
   const [resetPasswordToken, setResetPasswordToken] = useState<string>('');
   const [authInitialAccountType, setAuthInitialAccountType] = useState<'reader' | 'writer'>('reader');
   const [authModalInitialTab, setAuthModalInitialTab] = useState<'login' | 'register'>('login');
-
-  // Language State (Defaults to 'id' as requested, saved to localStorage)
-  const [language, setLanguage] = useState<'en' | 'id'>(() => {
-    try {
-      const stored = localStorage.getItem('lecrin_reader_lang');
-      if (stored === 'en' || stored === 'id') return stored;
-    } catch (e) {}
-    return 'id';
-  });
-
-  const handleToggleLanguage = (lang: 'en' | 'id') => {
-    setLanguage(lang);
-    try {
-      localStorage.setItem('lecrin_reader_lang', lang);
-    } catch (e) {}
-  };
 
   // Route Protection: Admin locked to admin dashboard, Writer locked to writer dashboard, unauthenticated readers cannot enter protected views
   useEffect(() => {
@@ -1547,9 +1602,11 @@ export default function App() {
               setCurrentView('home');
             }}
             language={language}
-            cloudConnected={Boolean(firebaseUser && firebaseUser.emailVerified)}
+            cloudConnected={Boolean(firebaseUser && firebaseUser.emailVerified && firebaseUser.email === ADMIN_CLOUD_EMAIL)}
             cloudUserEmail={firebaseUser?.email || undefined}
             cloudSyncing={cloudSyncing}
+            cloudStatus={cloudStatus}
+            onDismissCloudStatus={() => setCloudStatus(null)}
             onConnectCloudSync={handleConnectCloudSync}
             onManualCloudSync={handleManualCloudSync}
             onPublishNotification={(newNotif) => {
@@ -1584,6 +1641,8 @@ export default function App() {
             cloudConnected={Boolean(firebaseUser && firebaseUser.emailVerified)}
             cloudUserEmail={firebaseUser?.email || undefined}
             cloudSyncing={cloudSyncing}
+            cloudStatus={cloudStatus}
+            onDismissCloudStatus={() => setCloudStatus(null)}
             onConnectCloudSync={handleConnectCloudSync}
             onManualCloudSync={handleManualCloudSync}
           />
