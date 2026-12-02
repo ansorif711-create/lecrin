@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-serif: 'Cormorant Garamond', Garamond, Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-reader: 'Newsreader', 'Cormorant Garamond', Georgia, serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FAF7F2;
+    color: #23201E;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+  }
+}
+
+/* Luxury 3D Book & Paper Styling */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.perspective-1800 {
+  perspective: 1800px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Subtle book shadow simulating natural soft lighting on luxury paper */
+.book-shadow {
+  box-shadow:
+    -20px 25px 50px -10px rgba(35, 32, 30, 0.35),
+    -6px 10px 20px -5px rgba(35, 32, 30, 0.2),
+    0 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+.book-shadow-open {
+  box-shadow:
+    0 35px 60px -15px rgba(35, 32, 30, 0.28),
+    0 15px 25px -10px rgba(35, 32, 30, 0.15);
+}
+
+/* Paper texture feel */
+.paper-texture {
+  background-color: #FAF7F2;
+  background-image: radial-gradient(rgba(35, 32, 30, 0.02) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.antique-paper {
+  background-color: #F4EFE6;
+  background-image: radial-gradient(rgba(42, 34, 32, 0.03) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* Realistic layered page edges */
+.page-block-pattern {
+  background: repeating-linear-gradient(
+    90deg,
+    #F3EDE4 0px,
+    #E8DFD0 1.5px,
+    #DFD5C4 2.5px,
+    #F8F4EE 4px
+  );
+}
+
+.page-block-top {
+  background: repeating-linear-gradient(
+    0deg,
+    #F3EDE4 0px,
+    #E5DCcc 1px,
+    #DFD5C4 2px,
+    #F8F4EE 3px
+  );
+}
+
+/* Subtle gold foil accent shimmer */
+.gold-accent {
+  color: #B38E5A;
+}
+
+.gold-border {
+  border-color: rgba(179, 142, 90, 0.35);
+}
+
+/* Custom quiet scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(35, 32, 30, 0.15);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(35, 32, 30, 0.3);
+}
+
