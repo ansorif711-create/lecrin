@@ -1,0 +1,271 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdminEmail() {
+      return isVerified() && request.auth.token.email == 'ansorif711@gmail.com';
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalNumber(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function isValidStory(data, storyId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'author',
+          'authorId',
+          'ownerUid',
+          'primaryCategory',
+          'moods',
+          'description',
+          'coverImage',
+          'status',
+          'chapters',
+          'createdAtServer',
+          'updatedAtServer'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'titleId',
+          'subtitle',
+          'author',
+          'authorId',
+          'authorBio',
+          'ownerUid',
+          'genre',
+          'primaryCategory',
+          'secondaryGenre',
+          'tags',
+          'moods',
+          'description',
+          'descriptionId',
+          'coverImage',
+          'spineColor',
+          'accentColor',
+          'readTime',
+          'publishedYear',
+          'status',
+          'reviewNote',
+          'featured',
+          'trending',
+          'editorsPick',
+          'sweetAndSlow',
+          'schoolDays',
+          'lateNight',
+          'rating',
+          'ratingCount',
+          'featuredQuote',
+          'featuredQuoteId',
+          'publishedAt',
+          'createdAt',
+          'updatedAt',
+          'chapters',
+          'reviews',
+          'createdAtServer',
+          'updatedAtServer'
+        ])
+        && data.id is string && data.id == storyId
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.author is string && data.author.size() > 0 && data.author.size() <= 120
+        && data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.primaryCategory in [
+          'Romance',
+          'Coming of Age',
+          'Friendship',
+          'School Life',
+          'Slice of Life',
+          'Drama',
+          'Mystery',
+          'Fantasy'
+        ]
+        && data.status in [
+          'draft',
+          'pending_review',
+          'published',
+          'revision_requested',
+          'rejected',
+          'unpublished'
+        ]
+        && data.description is string && data.description.size() <= 3000
+        && data.coverImage is string && data.coverImage.size() <= 350000
+        && data.moods is list && data.moods.size() <= 10 && (data.moods.size() == 0 || data.moods[0] is string)
+        && data.chapters is list && data.chapters.size() <= 200
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && (!('reviews' in data) || (data.reviews is list && data.reviews.size() <= 500))
+        && isValidOptionalString(data, 'titleId', 200)
+        && isValidOptionalString(data, 'subtitle', 200)
+        && isValidOptionalString(data, 'authorBio', 1000)
+        && isValidOptionalString(data, 'genre', 120)
+        && isValidOptionalString(data, 'secondaryGenre', 100)
+        && isValidOptionalString(data, 'descriptionId', 3000)
+        && isValidOptionalString(data, 'spineColor', 32)
+        && isValidOptionalString(data, 'accentColor', 32)
+        && isValidOptionalString(data, 'readTime', 64)
+        && isValidOptionalString(data, 'publishedYear', 16)
+        && isValidOptionalString(data, 'reviewNote', 1000)
+        && isValidOptionalString(data, 'featuredQuote', 1000)
+        && isValidOptionalString(data, 'featuredQuoteId', 1000)
+        && isValidOptionalString(data, 'publishedAt', 64)
+        && isValidOptionalString(data, 'createdAt', 64)
+        && isValidOptionalString(data, 'updatedAt', 64)
+        && isValidOptionalBool(data, 'featured')
+        && isValidOptionalBool(data, 'trending')
+        && isValidOptionalBool(data, 'editorsPick')
+        && isValidOptionalBool(data, 'sweetAndSlow')
+        && isValidOptionalBool(data, 'schoolDays')
+        && isValidOptionalBool(data, 'lateNight')
+        && isValidOptionalNumber(data, 'rating')
+        && isValidOptionalNumber(data, 'ratingCount')
+        && data.createdAtServer is timestamp
+        && data.updatedAtServer is timestamp;
+    }
+
+    function isValidDeletedMarker(data, storyId) {
+      return data.keys().hasAll(['storyId', 'deletedByUid', 'deletedAtServer'])
+        && data.keys().hasOnly(['storyId', 'deletedByUid', 'deletedAtServer'])
+        && data.storyId is string && data.storyId == storyId
+        && data.deletedByUid is string && data.deletedByUid == request.auth.uid
+        && data.deletedAtServer is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Health check document for startup testConnection()
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Stories catalog (publicly readable only when published; draft/review restricted to owner & admin)
+    match /stories/{storyId} {
+      allow get: if isValidId(storyId) && (
+        existing().status == 'published' ||
+        isAdmin() ||
+        (isVerified() && existing().ownerUid == request.auth.uid)
+      );
+
+      allow list: if existing().status == 'published'
+        || isAdminEmail()
+        || (isVerified() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isValidId(storyId)
+        && isVerified()
+        && isValidStory(incoming(), storyId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAtServer == request.time
+        && incoming().updatedAtServer == request.time
+        && (
+          isAdmin() ||
+          incoming().status in ['draft', 'pending_review']
+        );
+
+      allow update: if isValidId(storyId)
+        && isVerified()
+        && isValidStory(incoming(), storyId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAtServer == existing().createdAtServer
+        && incoming().updatedAtServer == request.time
+        && (
+          // Tier 1: Admin editorial management & approval
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'titleId', 'subtitle', 'author', 'authorId', 'authorBio',
+            'genre', 'primaryCategory', 'secondaryGenre', 'tags', 'moods',
+            'description', 'descriptionId', 'coverImage', 'spineColor', 'accentColor',
+            'readTime', 'publishedYear', 'status', 'reviewNote',
+            'featured', 'trending', 'editorsPick', 'sweetAndSlow', 'schoolDays', 'lateNight',
+            'rating', 'ratingCount', 'featuredQuote', 'featuredQuoteId',
+            'publishedAt', 'updatedAt', 'chapters', 'reviews', 'updatedAtServer'
+          ]))
+          ||
+          // Tier 2: Verified writer updating their own story (cannot self-promote to published)
+          (
+            existing().ownerUid == request.auth.uid
+            && (incoming().status != 'published' || existing().status == 'published')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'titleId', 'subtitle', 'author', 'authorBio',
+              'genre', 'primaryCategory', 'secondaryGenre', 'tags', 'moods',
+              'description', 'descriptionId', 'coverImage', 'spineColor', 'accentColor',
+              'readTime', 'publishedYear', 'status', 'reviewNote',
+              'chapters', 'updatedAt', 'updatedAtServer'
+            ])
+          )
+          ||
+          // Tier 3: Verified reader posting or updating reviews on a published story
+          (
+            existing().status == 'published'
+            && incoming().status == 'published'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'reviews', 'rating', 'ratingCount', 'updatedAtServer'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(storyId)
+        && isVerified()
+        && (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid && existing().status != 'published')
+        );
+    }
+
+    // Tombstone markers for built-in stories deleted by Admin
+    match /deleted_stories/{storyId} {
+      allow get: if isValidId(storyId);
+      allow list: if existing().storyId is string;
+      allow create, update: if isValidId(storyId)
+        && isAdmin()
+        && isValidDeletedMarker(incoming(), storyId)
+        && incoming().deletedAtServer == request.time;
+      allow delete: if isValidId(storyId) && isAdmin();
+    }
+
+    // Admin registry (no public listing)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerified() && (request.auth.uid == adminId || isAdminEmail());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

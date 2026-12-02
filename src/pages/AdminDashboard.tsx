@@ -35,6 +35,11 @@ interface AdminDashboardProps {
   onReturnToReader: () => void;
   onSignOut: () => void;
   language: 'en' | 'id';
+  cloudConnected?: boolean;
+  cloudUserEmail?: string;
+  cloudSyncing?: boolean;
+  onConnectCloudSync?: () => void;
+  onManualCloudSync?: () => void;
   onPublishNotification?: (notification: { title: string; message: string; type: any; storyId?: string }) => void;
 }
 
@@ -50,6 +55,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onReturnToReader,
   onSignOut,
   language,
+  cloudConnected = false,
+  cloudUserEmail,
+  cloudSyncing = false,
+  onConnectCloudSync,
+  onManualCloudSync,
   onPublishNotification,
 }) => {
   const isIndo = language === 'id';
@@ -598,7 +608,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap justify-end">
+            {cloudConnected ? (
+              <button
+                type="button"
+                onClick={onManualCloudSync}
+                disabled={cloudSyncing}
+                className="px-3 py-2 border border-[#3D5A45]/30 bg-[#3D5A45]/10 text-[#3D5A45] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#3D5A45]/15 transition-colors"
+                title={cloudUserEmail}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#3D5A45]" />
+                <span>{cloudSyncing ? (isIndo ? 'Menyinkronkan...' : 'Syncing...') : (isIndo ? 'Cloud Aktif' : 'Cloud Synced')}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onConnectCloudSync}
+                disabled={cloudSyncing}
+                className="px-3 py-2 bg-[#23201E] hover:bg-[#383330] text-[#FAF7F2] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>{cloudSyncing ? (isIndo ? 'Menghubungkan...' : 'Connecting...') : (isIndo ? 'Hubungkan Sync Cloud' : 'Enable Cloud Sync')}</span>
+              </button>
+            )}
+
             <button
               onClick={() => {
                 setBookStatusFilter('pending_review');

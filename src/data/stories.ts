@@ -45,6 +45,11 @@ export const resolveStoryCover = (coverImage: string, storyId?: string): string 
     const fallback = STORIES.find((b) => b.id === storyId);
     return fallback ? fallback.coverImage : '';
   }
+  if (coverImage.startsWith('builtin:')) {
+    const targetId = coverImage.replace('builtin:', '').trim();
+    const builtIn = STORIES.find((b) => b.id === targetId || b.id === storyId);
+    if (builtIn) return builtIn.coverImage;
+  }
   if (coverImage.startsWith('data:image')) return coverImage;
   if (LEGACY_COVER_MAP[coverImage]) return LEGACY_COVER_MAP[coverImage];
   const matchedToken = COVER_FILENAME_MATCHERS.find((m) => coverImage.includes(m.token));

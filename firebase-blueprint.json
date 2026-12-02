@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "Story": {
+      "title": "Story",
+      "description": "A literary novel or story published or authored on L'ÉCRIN, including its metadata and chapters.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique slug identifier for the story.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Primary story title.",
+          "maxLength": 200
+        },
+        "titleId": {
+          "type": "string",
+          "description": "Indonesian localized title.",
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Editorial edition subtitle.",
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "description": "Display name of the story author.",
+          "maxLength": 120
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Author identifier slug.",
+          "maxLength": 128
+        },
+        "authorBio": {
+          "type": "string",
+          "description": "Short author biography.",
+          "maxLength": 1000
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who created or owns the cloud record.",
+          "maxLength": 128
+        },
+        "genre": {
+          "type": "string",
+          "description": "Display genre string.",
+          "maxLength": 120
+        },
+        "primaryCategory": {
+          "type": "string",
+          "description": "Primary category of the story.",
+          "enum": [
+            "Romance",
+            "Coming of Age",
+            "Friendship",
+            "School Life",
+            "Slice of Life",
+            "Drama",
+            "Mystery",
+            "Fantasy"
+          ]
+        },
+        "secondaryGenre": {
+          "type": "string",
+          "description": "Optional secondary genre tag.",
+          "maxLength": 100
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of story tags (max 15)."
+        },
+        "moods": {
+          "type": "array",
+          "description": "Bounded list of story moods (max 10)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Story synopsis in English.",
+          "maxLength": 3000
+        },
+        "descriptionId": {
+          "type": "string",
+          "description": "Story synopsis in Indonesian.",
+          "maxLength": 3000
+        },
+        "coverImage": {
+          "type": "string",
+          "description": "Cover image URL or compressed data URL.",
+          "maxLength": 350000
+        },
+        "spineColor": {
+          "type": "string",
+          "description": "Hex color for 3D hardcover spine.",
+          "maxLength": 32
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Hex accent color.",
+          "maxLength": 32
+        },
+        "readTime": {
+          "type": "string",
+          "description": "Estimated reading duration.",
+          "maxLength": 64
+        },
+        "publishedYear": {
+          "type": "string",
+          "description": "Year of publication.",
+          "maxLength": 16
+        },
+        "status": {
+          "type": "string",
+          "description": "Editorial publication status.",
+          "enum": [
+            "draft",
+            "pending_review",
+            "published",
+            "revision_requested",
+            "rejected",
+            "unpublished"
+          ]
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Optional editorial review note from Admin.",
+          "maxLength": 1000
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "trending": {
+          "type": "boolean"
+        },
+        "editorsPick": {
+          "type": "boolean"
+        },
+        "sweetAndSlow": {
+          "type": "boolean"
+        },
+        "schoolDays": {
+          "type": "boolean"
+        },
+        "lateNight": {
+          "type": "boolean"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "ratingCount": {
+          "type": "number"
+        },
+        "featuredQuote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "featuredQuoteId": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "chapters": {
+          "type": "array",
+          "description": "Array of chapter objects."
+        },
+        "reviews": {
+          "type": "array",
+          "description": "Array of reader review objects."
+        },
+        "createdAtServer": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAtServer": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "author",
+        "authorId",
+        "ownerUid",
+        "primaryCategory",
+        "moods",
+        "description",
+        "coverImage",
+        "status",
+        "chapters",
+        "createdAtServer",
+        "updatedAtServer"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registry document identifying a verified administrator UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "DeletedStoryMarker": {
+      "title": "DeletedStoryMarker",
+      "description": "Tombstone marker indicating a built-in story ID was intentionally deleted by Admin.",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deletedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deletedAtServer": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storyId", "deletedByUid", "deletedAtServer"]
+    }
+  },
+  "firestore": {
+    "/stories/{storyId}": {
+      "schema": {
+        "$ref": "#/entities/Story"
+      },
+      "description": "Collection storing all original and user-authored literary stories and chapters."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Admin role registry documents."
+    },
+    "/deleted_stories/{storyId}": {
+      "schema": {
+        "$ref": "#/entities/DeletedStoryMarker"
+      },
+      "description": "Tombstones for built-in stories explicitly removed by administrators."
+    }
+  }
+}

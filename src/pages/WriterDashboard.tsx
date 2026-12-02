@@ -26,6 +26,11 @@ interface WriterDashboardProps {
   onDeleteStory: (storyId: string) => void;
   onSignOut: () => void;
   language: 'en' | 'id';
+  cloudConnected?: boolean;
+  cloudUserEmail?: string;
+  cloudSyncing?: boolean;
+  onConnectCloudSync?: () => void;
+  onManualCloudSync?: () => void;
 }
 
 export const WriterDashboard: React.FC<WriterDashboardProps> = ({
@@ -35,6 +40,11 @@ export const WriterDashboard: React.FC<WriterDashboardProps> = ({
   onDeleteStory,
   onSignOut,
   language,
+  cloudConnected = false,
+  cloudUserEmail,
+  cloudSyncing = false,
+  onConnectCloudSync,
+  onManualCloudSync,
 }) => {
   const isIndo = language === 'id';
   const { currentUser, activities, addActivity } = useAuth();
@@ -297,7 +307,29 @@ export const WriterDashboard: React.FC<WriterDashboardProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 flex-wrap justify-end">
+            {cloudConnected ? (
+              <button
+                type="button"
+                onClick={onManualCloudSync}
+                disabled={cloudSyncing}
+                className="px-3 py-2 border border-[#3D5A45]/30 bg-[#3D5A45]/10 text-[#3D5A45] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#3D5A45]/15 transition-colors"
+                title={cloudUserEmail}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#3D5A45]" />
+                <span>{cloudSyncing ? (isIndo ? 'Menyinkronkan...' : 'Syncing...') : (isIndo ? 'Cloud Aktif' : 'Cloud Synced')}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onConnectCloudSync}
+                disabled={cloudSyncing}
+                className="px-3 py-2 border border-[#D5C9B8] bg-white hover:border-[#23201E] text-[#23201E] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>{cloudSyncing ? (isIndo ? 'Menghubungkan...' : 'Connecting...') : (isIndo ? 'Hubungkan Sync Cloud' : 'Enable Cloud Sync')}</span>
+              </button>
+            )}
+
             <button
               onClick={handleOpenAddBook}
               className="px-4 py-2 bg-[#8C3B45] hover:bg-[#722F37] text-white text-xs uppercase tracking-[0.16em] font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"

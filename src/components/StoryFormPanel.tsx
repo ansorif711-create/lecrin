@@ -153,12 +153,38 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
-      if (dataUrl) {
-        setFormUploadedCover(dataUrl);
+      if (!dataUrl) return;
+
+      const applyDataUrl = (finalUrl: string) => {
+        setFormUploadedCover(finalUrl);
         setFormCustomCover('');
-        setFormCoverImage(dataUrl);
+        setFormCoverImage(finalUrl);
         onBanner(isIndo ? 'Foto sampul berhasil diunggah!' : 'Cover image uploaded successfully!');
+      };
+
+      if (dataUrl.length <= 220000) {
+        applyDataUrl(dataUrl);
+        return;
       }
+
+      const img = new Image();
+      img.onload = () => {
+        const maxWidth = 540;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.8);
+          applyDataUrl(compressed);
+        } else {
+          applyDataUrl(dataUrl);
+        }
+      };
+      img.onerror = () => applyDataUrl(dataUrl);
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
   };
