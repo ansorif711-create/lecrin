@@ -20,18 +20,6 @@ import {
 } from './types';
 import { STORIES, AUTHORS, resolveStoryCover } from './data/stories';
 import { useAuth } from './context/AuthContext';
-import { auth, ADMIN_CLOUD_EMAIL, signInCloudWithGoogle, formatFirebaseCloudError } from './firebase';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import {
-  subscribePublishedStories,
-  subscribeAdminStories,
-  subscribeWriterStories,
-  subscribeDeletedStoryIds,
-  saveStoryToFirestore,
-  deleteStoryFromFirestore,
-  syncStoriesToFirestore,
-  isFirebaseAdminUser,
-} from './services/storySyncService';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { StoryShelf } from './components/StoryShelf';
@@ -159,208 +147,6 @@ export default function App() {
     } catch (e) {}
     return STORIES;
   });
-
-  // Cloud Firestore Sync State
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(() => auth.currentUser);
-  const [remoteDeletedIds, setRemoteDeletedIds] = useState<Set<string>>(() => new Set());
-  const [cloudSyncing, setCloudSyncing] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
-
-  const mergeWithBuiltInAndCache = React.useCallback(
-    (remoteList: Story[], deletedFromCloud: Set<string>) => {
-      let localDeletedIds = new Set<string>(deletedFromCloud);
-      try {
-        const deletedRaw = localStorage.getItem('lecrin_deleted_story_ids');
-        if (deletedRaw) {
-          const parsedDel = JSON.parse(deletedRaw);
-          if (Array.isArray(parsedDel)) {
-            parsedDel.forEach((id: string) => localDeletedIds.add(id));
-          }
-        }
-      } catch (e) {}
-
-      setStories((prevLocal) => {
-        const remoteMap = new Map<string, Story>();
-        remoteList.forEach((r) => {
-          remoteMap.set(r.id, { ...r, coverImage: resolveStoryCover(r.coverImage, r.id) });
-        });
-
-        const mergedList: Story[] = [];
-        const seenIds = new Set<string>();
-
-        // 1. Add all Firestore stories first (newest cloud truth)
-        remoteMap.forEach((r, id) => {
-          if (!localDeletedIds.has(id)) {
-            mergedList.push(r);
-            seenIds.add(id);
-          }
-        });
-
-        // 2. Keep any local-only stories not deleted and not yet pushed to Firestore
-        prevLocal.forEach((loc) => {
-          if (!seenIds.has(loc.id) && !localDeletedIds.has(loc.id)) {
-            mergedList.push({
-              ...loc,
-              coverImage: resolveStoryCover(loc.coverImage, loc.id),
-            });
-            seenIds.add(loc.id);
-          }
-        });
-
-        // 3. Ensure built-in stories are included unless explicitly deleted
-        STORIES.forEach((builtIn) => {
-          if (!seenIds.has(builtIn.id) && !localDeletedIds.has(builtIn.id)) {
-            mergedList.push(builtIn);
-            seenIds.add(builtIn.id);
-          }
-        });
-
-        try {
-          localStorage.setItem('lecrin_published_stories', JSON.stringify(mergedList));
-        } catch (e) {}
-        return mergedList;
-      });
-    },
-    []
-  );
-
-  useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      setFirebaseUser(fbUser);
-    });
-    return () => unsubAuth();
-  }, []);
-
-  useEffect(() => {
-    let latestRemoteStories: Story[] = [];
-    let latestDeletedIds = new Set<string>();
-
-    const unsubDeleted = subscribeDeletedStoryIds((delIds) => {
-      latestDeletedIds = delIds;
-      setRemoteDeletedIds(delIds);
-      if (latestRemoteStories.length > 0 || delIds.size > 0) {
-        mergeWithBuiltInAndCache(latestRemoteStories, delIds);
-      }
-    });
-
-    const isCloudAdmin = Boolean(firebaseUser && isFirebaseAdminUser());
-    const unsubStories = isCloudAdmin
-      ? subscribeAdminStories((list) => {
-          latestRemoteStories = list;
-          mergeWithBuiltInAndCache(list, latestDeletedIds);
-        })
-      : firebaseUser && firebaseUser.emailVerified && currentUser?.role === 'writer'
-      ? subscribePublishedStories((pubList) => {
-          // Also combine writer's own private stories
-          latestRemoteStories = pubList;
-          mergeWithBuiltInAndCache(pubList, latestDeletedIds);
-        })
-      : subscribePublishedStories((pubList) => {
-          latestRemoteStories = pubList;
-          mergeWithBuiltInAndCache(pubList, latestDeletedIds);
-        });
-
-    let unsubWriterOwn: (() => void) | undefined;
-    if (!isCloudAdmin && firebaseUser && firebaseUser.emailVerified && currentUser?.role === 'writer') {
-      unsubWriterOwn = subscribeWriterStories(firebaseUser.uid, (ownList) => {
-        const byId = new Map<string, Story>();
-        latestRemoteStories.forEach((s) => byId.set(s.id, s));
-        ownList.forEach((s) => byId.set(s.id, s));
-        mergeWithBuiltInAndCache(Array.from(byId.values()), latestDeletedIds);
-      });
-    }
-
-    return () => {
-      unsubDeleted();
-      unsubStories();
-      if (unsubWriterOwn) unsubWriterOwn();
-    };
-  }, [firebaseUser, currentUser?.role, mergeWithBuiltInAndCache]);
-
-  const handleManualCloudSync = React.useCallback(async () => {
-    const isIndo = language === 'id';
-    if (!auth.currentUser || !auth.currentUser.emailVerified) {
-      setCloudStatus({
-        type: 'warning',
-        text: isIndo
-          ? 'Sesi Cloud belum aktif. Klik "Hubungkan Sync Cloud" terlebih dahulu.'
-          : 'Cloud session is not active yet. Click Enable Cloud Sync first.',
-      });
-      return;
-    }
-    setCloudSyncing(true);
-    setCloudStatus(null);
-    try {
-      const ownerAuthorId = currentUser?.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
-      const result = await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
-      setCloudStatus({
-        type: 'success',
-        text: isIndo
-          ? result.uploaded > 0
-            ? `Sinkronisasi selesai: ${result.uploaded} buku berhasil disimpan ke Firestore.`
-            : 'Semua buku sudah tersinkronisasi dengan Cloud Firestore.'
-          : result.uploaded > 0
-            ? `Sync complete: ${result.uploaded} stories saved to Firestore.`
-            : 'All stories are already synced with Cloud Firestore.',
-      });
-    } catch (err) {
-      console.error('Manual Cloud Sync error:', err);
-      setCloudStatus({
-        type: 'error',
-        text: formatFirebaseCloudError(err, isIndo),
-      });
-    } finally {
-      setCloudSyncing(false);
-    }
-  }, [stories, remoteDeletedIds, currentUser, language]);
-
-  const handleConnectCloudSync = React.useCallback(async () => {
-    const isIndo = language === 'id';
-    setCloudStatus(null);
-    try {
-      // Call signInWithPopup synchronously before setting loading state so browser preserves user gesture
-      const signInPromise = signInCloudWithGoogle();
-      setCloudSyncing(true);
-      const cred = await signInPromise;
-      const email = cred.user?.email || '';
-      if (currentUser?.role === 'admin' && email !== ADMIN_CLOUD_EMAIL) {
-        setCloudStatus({
-          type: 'warning',
-          text: isIndo
-            ? `Anda masuk Google sebagai ${email}, bukan akun Admin Cloud (${ADMIN_CLOUD_EMAIL}). Klik "Hubungkan Sync Cloud" lagi dan pilih akun ${ADMIN_CLOUD_EMAIL}.`
-            : `Signed in as ${email}, which is not the Admin Cloud account (${ADMIN_CLOUD_EMAIL}). Click Enable Cloud Sync again and choose ${ADMIN_CLOUD_EMAIL}.`,
-        });
-        return;
-      }
-      const ownerAuthorId = currentUser?.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
-      const result = await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
-      setCloudStatus({
-        type: 'success',
-        text: isIndo
-          ? result.uploaded > 0
-            ? `Cloud Sync aktif (${email}) — ${result.uploaded} buku berhasil disinkronkan ke Firestore!`
-            : `Cloud Sync aktif (${email}) — seluruh katalog sudah tersinkron di Firestore.`
-          : result.uploaded > 0
-            ? `Cloud Sync active (${email}) — ${result.uploaded} stories synced to Firestore!`
-            : `Cloud Sync active (${email}) — catalog is synced with Firestore.`,
-      });
-    } catch (err) {
-      console.error('Google Cloud Sync sign-in error:', err);
-      setCloudStatus({
-        type: 'error',
-        text: formatFirebaseCloudError(err, isIndo),
-      });
-    } finally {
-      setCloudSyncing(false);
-    }
-  }, [stories, remoteDeletedIds, currentUser, language]);
-
-  useEffect(() => {
-    if (firebaseUser && firebaseUser.emailVerified && (currentUser?.role === 'admin' || currentUser?.role === 'writer')) {
-      const ownerAuthorId = currentUser.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
-      syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId).catch(() => {});
-    }
-  }, [firebaseUser, currentUser?.role]);
 
   const publishedStories = React.useMemo(
     () => stories.filter((s) => !s.status || s.status === 'published'),
@@ -818,10 +604,6 @@ export default function App() {
       } catch (e) {}
       return updated;
     });
-
-    saveStoryToFirestore(scopedStory).catch((err) => {
-      console.error('Failed to sync new story to Firestore:', err);
-    });
   };
 
   // Story Management (Update story: Admin reviews/manages all; Writer updates only own stories)
@@ -884,10 +666,6 @@ export default function App() {
       };
       setNotifications((prev) => [notif, ...prev]);
     }
-
-    saveStoryToFirestore(sanitizedStory).catch((err) => {
-      console.error('Failed to sync updated story to Firestore:', err);
-    });
   };
 
   // Delete Book (Admin can delete any story; Writer can delete only own stories)
@@ -919,10 +697,6 @@ export default function App() {
     });
 
     setRecentlyViewedStories((prev) => prev.filter((rv) => rv.id !== storyId));
-
-    deleteStoryFromFirestore(storyId).catch((err) => {
-      console.error('Failed to delete story from Firestore:', err);
-    });
   };
 
   // Require Auth for Protected Reader Features
@@ -1034,10 +808,6 @@ export default function App() {
       try {
         localStorage.setItem('lecrin_published_stories', JSON.stringify(updatedStories));
       } catch (e) {}
-      const updatedTarget = updatedStories.find((s) => s.id === storyId);
-      if (updatedTarget) {
-        saveStoryToFirestore(updatedTarget).catch(() => {});
-      }
       return updatedStories;
     });
   };
@@ -1074,10 +844,6 @@ export default function App() {
       try {
         localStorage.setItem('lecrin_published_stories', JSON.stringify(updatedStories));
       } catch (e) {}
-      const updatedTarget = updatedStories.find((s) => s.id === storyId);
-      if (updatedTarget) {
-        saveStoryToFirestore(updatedTarget).catch(() => {});
-      }
       return updatedStories;
     });
   };
@@ -1602,13 +1368,6 @@ export default function App() {
               setCurrentView('home');
             }}
             language={language}
-            cloudConnected={Boolean(firebaseUser && firebaseUser.emailVerified && firebaseUser.email === ADMIN_CLOUD_EMAIL)}
-            cloudUserEmail={firebaseUser?.email || undefined}
-            cloudSyncing={cloudSyncing}
-            cloudStatus={cloudStatus}
-            onDismissCloudStatus={() => setCloudStatus(null)}
-            onConnectCloudSync={handleConnectCloudSync}
-            onManualCloudSync={handleManualCloudSync}
             onPublishNotification={(newNotif) => {
               const notifItem: NotificationItem = {
                 id: `notif-${Date.now()}`,
@@ -1638,13 +1397,6 @@ export default function App() {
               setCurrentView('home');
             }}
             language={language}
-            cloudConnected={Boolean(firebaseUser && firebaseUser.emailVerified)}
-            cloudUserEmail={firebaseUser?.email || undefined}
-            cloudSyncing={cloudSyncing}
-            cloudStatus={cloudStatus}
-            onDismissCloudStatus={() => setCloudStatus(null)}
-            onConnectCloudSync={handleConnectCloudSync}
-            onManualCloudSync={handleManualCloudSync}
           />
         )}
 

@@ -35,13 +35,6 @@ interface AdminDashboardProps {
   onReturnToReader: () => void;
   onSignOut: () => void;
   language: 'en' | 'id';
-  cloudConnected?: boolean;
-  cloudUserEmail?: string;
-  cloudSyncing?: boolean;
-  cloudStatus?: { type: 'success' | 'error' | 'warning'; text: string } | null;
-  onDismissCloudStatus?: () => void;
-  onConnectCloudSync?: () => void;
-  onManualCloudSync?: () => void;
   onPublishNotification?: (notification: { title: string; message: string; type: any; storyId?: string }) => void;
 }
 
@@ -57,13 +50,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onReturnToReader,
   onSignOut,
   language,
-  cloudConnected = false,
-  cloudUserEmail,
-  cloudSyncing = false,
-  cloudStatus = null,
-  onDismissCloudStatus,
-  onConnectCloudSync,
-  onManualCloudSync,
   onPublishNotification,
 }) => {
   const isIndo = language === 'id';
@@ -613,28 +599,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-3 flex-wrap justify-end">
-            {cloudConnected ? (
-              <button
-                type="button"
-                onClick={onManualCloudSync}
-                disabled={cloudSyncing}
-                className="px-3 py-2 border border-[#3D5A45]/30 bg-[#3D5A45]/10 text-[#3D5A45] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#3D5A45]/15 transition-colors"
-                title={cloudUserEmail}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#3D5A45]" />
-                <span>{cloudSyncing ? (isIndo ? 'Menyinkronkan...' : 'Syncing...') : (isIndo ? 'Cloud Aktif' : 'Cloud Synced')}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onConnectCloudSync}
-                disabled={cloudSyncing}
-                className="relative z-10 px-3 py-2 bg-[#23201E] hover:bg-[#383330] active:scale-[0.98] disabled:opacity-60 text-[#FAF7F2] text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5 cursor-pointer transition-all"
-              >
-                <span>{cloudSyncing ? (isIndo ? 'Menghubungkan...' : 'Connecting...') : (isIndo ? 'Hubungkan Sync Cloud' : 'Enable Cloud Sync')}</span>
-              </button>
-            )}
-
             <button
               onClick={() => {
                 setBookStatusFilter('pending_review');
@@ -647,37 +611,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
         </header>
-
-        {/* Cloud Sync Status Banner */}
-        {cloudStatus && (
-          <div
-            className={`px-8 py-3 border-b flex items-center justify-between gap-4 text-xs font-medium ${
-              cloudStatus.type === 'success'
-                ? 'bg-[#1C3B2B] text-[#E0F3EA] border-[#2C5741]'
-                : cloudStatus.type === 'warning'
-                  ? 'bg-[#5B4112] text-[#FDF2DC] border-[#825F1C]'
-                  : 'bg-[#5A1D24] text-[#FBE8EA] border-[#822B35]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              {cloudStatus.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#4EBA86]" />
-              ) : (
-                <XCircle className="w-4 h-4 shrink-0 text-[#F5B0B8]" />
-              )}
-              <span>{cloudStatus.text}</span>
-            </div>
-            {onDismissCloudStatus && (
-              <button
-                type="button"
-                onClick={onDismissCloudStatus}
-                className="text-xs opacity-75 hover:opacity-100 cursor-pointer shrink-0"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        )}
 
         {/* Global Notification Banner */}
         {successBanner && (
