@@ -51,6 +51,7 @@ export const ChapterManagementPanel: React.FC<ChapterManagementPanelProps> = ({
   const [newChapterTitle, setNewChapterTitle] = useState('');
   const [newChapterTitleId, setNewChapterTitleId] = useState('');
   const [newChapterContent, setNewChapterContent] = useState('');
+  const [newChapterContentId, setNewChapterContentId] = useState('');
 
   const [editingChapter, setEditingChapter] = useState<{
     index: number;
@@ -161,17 +162,22 @@ export const ChapterManagementPanel: React.FC<ChapterManagementPanelProps> = ({
 
   // Chapter Management Handlers (100% preserved from AdminDashboard)
   const handleAddChapterToSelectedBook = () => {
-    if (!newChapterTitle && !newChapterTitleId) return;
+    if (!newChapterTitle.trim() && !newChapterTitleId.trim()) {
+      setPanelError(isIndo ? 'Judul bab tidak boleh kosong.' : 'Chapter title cannot be empty.');
+      return;
+    }
+    setPanelError(null);
 
     const nextNum = selectedBookForChapters.chapters.length + 1;
-    const paras = newChapterContent.split('\n\n').filter(Boolean);
+    const parasEn = newChapterContent.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    const parasId = newChapterContentId.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
     const newCh: Chapter = {
       number: nextNum,
-      title: newChapterTitle || `Chapter ${nextNum}`,
-      titleId: newChapterTitleId || `Bab ${nextNum}`,
+      title: newChapterTitle.trim() || newChapterTitleId.trim() || `Chapter ${nextNum}`,
+      titleId: newChapterTitleId.trim() || newChapterTitle.trim() || `Bab ${nextNum}`,
       readTime: '8 min',
-      paragraphs: paras.length > 0 ? paras : ['Paragraf cerita novel baru.'],
-      paragraphsId: paras.length > 0 ? paras : ['Paragraf cerita novel baru.'],
+      paragraphs: parasEn.length > 0 ? parasEn : parasId.length > 0 ? parasId : ['New chapter story paragraph.'],
+      paragraphsId: parasId.length > 0 ? parasId : parasEn.length > 0 ? parasEn : ['Paragraf cerita novel baru.'],
       status: 'published',
       reviewStatus: 'pending',
     };
@@ -186,6 +192,7 @@ export const ChapterManagementPanel: React.FC<ChapterManagementPanelProps> = ({
     setNewChapterTitle('');
     setNewChapterTitleId('');
     setNewChapterContent('');
+    setNewChapterContentId('');
     onBanner(isIndo ? `Bab ${nextNum} berhasil ditambahkan.` : `Chapter ${nextNum} added.`);
   };
 
@@ -215,18 +222,32 @@ export const ChapterManagementPanel: React.FC<ChapterManagementPanelProps> = ({
     }
     setPanelError(null);
 
-    const paras = content.split('\n\n').map((p) => p.trim()).filter(Boolean);
-    const parasId = contentId.split('\n\n').map((p) => p.trim()).filter(Boolean);
+    const paras = content.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    const parasId = contentId.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 
     const updatedChapters = selectedBookForChapters.chapters.map((ch, i) => {
       if (i !== index) return ch;
       return {
         ...ch,
-        title: title.trim() || `Chapter ${index + 1}`,
-        titleId: titleId.trim() || `Bab ${index + 1}`,
+        title: title.trim() || titleId.trim() || `Chapter ${index + 1}`,
+        titleId: titleId.trim() || title.trim() || `Bab ${index + 1}`,
         readTime: readTime.trim() || '8 min',
-        paragraphs: paras.length > 0 ? paras : (ch.paragraphs?.length ? ch.paragraphs : ['Paragraf cerita bab baru.']),
-        paragraphsId: parasId.length > 0 ? parasId : (paras.length > 0 ? paras : ['Paragraf cerita bab baru.']),
+        paragraphs:
+          paras.length > 0
+            ? paras
+            : parasId.length > 0
+            ? parasId
+            : ch.paragraphs?.length
+            ? ch.paragraphs
+            : ['New chapter story paragraph.'],
+        paragraphsId:
+          parasId.length > 0
+            ? parasId
+            : paras.length > 0
+            ? paras
+            : ch.paragraphsId?.length
+            ? ch.paragraphsId
+            : ['Paragraf cerita bab baru.'],
         status,
       };
     });
@@ -703,28 +724,36 @@ export const ChapterManagementPanel: React.FC<ChapterManagementPanelProps> = ({
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
-                      {isIndo ? 'Isi Paragraf Bab (Pisahkan antar-paragraf dengan Enter 2x)' : 'Chapter Paragraphs (Separate with double Enter)'} *
-                    </label>
-                    <textarea
-                      rows={5}
-                      value={editingChapter.content}
-                      onChange={(e) => setEditingChapter({ ...editingChapter, content: e.target.value })}
-                      className="w-full border border-[#D5C9B8] p-3 text-xs bg-white focus:outline-none leading-relaxed font-serif"
-                    />
-                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
+                        {isIndo
+                          ? 'Paragraf Bab (Inggris / EN) · Enter 2x'
+                          : 'Chapter Paragraphs (English / EN) · Double Enter'}
+                      </label>
+                      <textarea
+                        rows={5}
+                        value={editingChapter.content}
+                        onChange={(e) => setEditingChapter({ ...editingChapter, content: e.target.value })}
+                        placeholder="Write English paragraphs (separate with double Enter)..."
+                        className="w-full border border-[#D5C9B8] p-3 text-xs bg-white focus:outline-none focus:border-[#8C3B45] leading-relaxed font-serif"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
-                      {isIndo ? 'Isi Paragraf Bab Bahasa Indonesia (Opsional)' : 'Indonesian Paragraphs (Optional)'}
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={editingChapter.contentId}
-                      onChange={(e) => setEditingChapter({ ...editingChapter, contentId: e.target.value })}
-                      className="w-full border border-[#D5C9B8] p-3 text-xs bg-white focus:outline-none leading-relaxed font-serif"
-                    />
+                    <div>
+                      <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
+                        {isIndo
+                          ? 'Paragraf Bab (Indonesia / ID) · Enter 2x'
+                          : 'Chapter Paragraphs (Indonesian / ID) · Double Enter'}
+                      </label>
+                      <textarea
+                        rows={5}
+                        value={editingChapter.contentId}
+                        onChange={(e) => setEditingChapter({ ...editingChapter, contentId: e.target.value })}
+                        placeholder="Tulis paragraf Bahasa Indonesia (pisahkan dengan Enter 2x)..."
+                        className="w-full border border-[#D5C9B8] p-3 text-xs bg-white focus:outline-none focus:border-[#8C3B45] leading-relaxed font-serif"
+                      />
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8DFD0]">
@@ -785,17 +814,31 @@ export const ChapterManagementPanel: React.FC<ChapterManagementPanelProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="text-xs uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
-              Story Content (Separate paragraphs with double Enter)
-            </label>
-            <textarea
-              rows={4}
-              value={newChapterContent}
-              onChange={(e) => setNewChapterContent(e.target.value)}
-              placeholder="Write the novel text for this chapter..."
-              className="w-full border border-[#D5C9B8] p-3 text-xs focus:outline-none leading-relaxed"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
+                Paragraphs (English / EN) — Double Enter
+              </label>
+              <textarea
+                rows={5}
+                value={newChapterContent}
+                onChange={(e) => setNewChapterContent(e.target.value)}
+                placeholder="Write the English text for this chapter (separate paragraphs with double Enter)..."
+                className="w-full border border-[#D5C9B8] p-3 text-xs focus:outline-none focus:border-[#8C3B45] leading-relaxed font-serif"
+              />
+            </div>
+            <div>
+              <label className="text-xs uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
+                Paragraphs (Indonesian / ID) — Enter 2x
+              </label>
+              <textarea
+                rows={5}
+                value={newChapterContentId}
+                onChange={(e) => setNewChapterContentId(e.target.value)}
+                placeholder="Tulis isi cerita Bahasa Indonesia untuk bab ini (pisahkan paragraf dengan Enter 2x)..."
+                className="w-full border border-[#D5C9B8] p-3 text-xs focus:outline-none focus:border-[#8C3B45] leading-relaxed font-serif"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end">

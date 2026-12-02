@@ -94,7 +94,64 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
   const [formFeatured, setFormFeatured] = useState(true);
   const [formChapters, setFormChapters] = useState<Chapter[]>(DEFAULT_CHAPTER_TEMPLATE);
   const [editingFormChapterIdx, setEditingFormChapterIdx] = useState<number | null>(null);
+  const [chapterDraftEn, setChapterDraftEn] = useState('');
+  const [chapterDraftId, setChapterDraftId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  const splitParagraphs = (text: string): string[] =>
+    text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+
+  const commitChapterDraftToList = (
+    list: Chapter[],
+    idx: number,
+    draftEn: string,
+    draftId: string
+  ): Chapter[] => {
+    const parasEn = splitParagraphs(draftEn);
+    const parasId = splitParagraphs(draftId);
+    return list.map((c, i) => {
+      if (i !== idx) return c;
+      return {
+        ...c,
+        paragraphs:
+          parasEn.length > 0
+            ? parasEn
+            : parasId.length > 0
+            ? parasId
+            : c.paragraphs?.length
+            ? c.paragraphs
+            : ['Write the English paragraphs for this chapter...'],
+        paragraphsId:
+          parasId.length > 0
+            ? parasId
+            : parasEn.length > 0
+            ? parasEn
+            : c.paragraphsId?.length
+            ? c.paragraphsId
+            : ['Tulis paragraf cerita Bahasa Indonesia untuk bab ini...'],
+      };
+    });
+  };
+
+  const openChapterEditor = (idx: number) => {
+    let baseList = formChapters;
+    if (editingFormChapterIdx !== null && editingFormChapterIdx !== idx) {
+      baseList = commitChapterDraftToList(baseList, editingFormChapterIdx, chapterDraftEn, chapterDraftId);
+      setFormChapters(baseList);
+    }
+
+    if (editingFormChapterIdx === idx) {
+      const committed = commitChapterDraftToList(baseList, idx, chapterDraftEn, chapterDraftId);
+      setFormChapters(committed);
+      setEditingFormChapterIdx(null);
+      return;
+    }
+
+    const target = baseList[idx];
+    setChapterDraftEn((target?.paragraphs || []).join('\n\n'));
+    setChapterDraftId((target?.paragraphsId || []).join('\n\n'));
+    setEditingFormChapterIdx(idx);
+  };
 
   useEffect(() => {
     if (editingStory) {
@@ -114,6 +171,8 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
       setFormFeatured(editingStory.featured || false);
       setFormChapters(editingStory.chapters);
       setEditingFormChapterIdx(null);
+      setChapterDraftEn('');
+      setChapterDraftId('');
     } else {
       setFormTitle('');
       setFormTitleId('');
@@ -131,6 +190,8 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
       setFormFeatured(!isWriterRole);
       setFormChapters(DEFAULT_CHAPTER_TEMPLATE);
       setEditingFormChapterIdx(null);
+      setChapterDraftEn('');
+      setChapterDraftId('');
     }
   }, [editingStory, currentUser, isWriterRole]);
 
@@ -194,6 +255,11 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
     e.preventDefault();
     if (!formTitle.trim() || !formAuthor.trim()) return;
 
+    const committedChapters =
+      editingFormChapterIdx !== null
+        ? commitChapterDraftToList(formChapters, editingFormChapterIdx, chapterDraftEn, chapterDraftId)
+        : formChapters;
+
     const finalCover = formUploadedCover || formCustomCover.trim() || formCoverImage;
     const finalTags = formTags.split(',').map((t) => t.trim()).filter(Boolean);
     const ownerAuthorId = currentUser?.authorId || currentUser?.id || '';
@@ -225,7 +291,7 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
         status: safeStatus,
         reviewNote: safeStatus === 'pending_review' ? undefined : editingStory.reviewNote,
         featured: isWriterRole ? editingStory.featured : formFeatured,
-        chapters: formChapters,
+        chapters: committedChapters,
         updatedAt: 'Just now',
       };
       onSaveStory(updated, false);
@@ -252,7 +318,7 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
         coverImage: finalCover,
         spineColor: '#2B2625',
         accentColor: '#8C3B45',
-        readTime: `${formChapters.length} Bab · ${(formChapters.length * 0.15).toFixed(1)} jam`,
+        readTime: `${committedChapters.length} Bab · ${(committedChapters.length * 0.15).toFixed(1)} jam`,
         publishedYear: new Date().getFullYear().toString(),
         status: safeNewStatus,
         featured: isWriterRole ? false : formFeatured,
@@ -265,7 +331,7 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
         publishedAt: 'Today',
         createdAt: 'Today',
         updatedAt: 'Today',
-        chapters: formChapters,
+        chapters: committedChapters,
         reviews: [],
       };
       onSaveStory(newBook, true);
@@ -611,20 +677,29 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
             <button
               type="button"
               onClick={() => {
-                const nextNum = formChapters.length + 1;
+                const baseList =
+                  editingFormChapterIdx !== null
+                    ? commitChapterDraftToList(formChapters, editingFormChapterIdx, chapterDraftEn, chapterDraftId)
+                    : formChapters;
+                const nextNum = baseList.length + 1;
+                const defaultEn = 'Write the English paragraphs for this chapter...';
+                const defaultId = 'Tulis paragraf cerita Bahasa Indonesia untuk bab ini...';
+                const newIdx = baseList.length;
                 setFormChapters([
-                  ...formChapters,
+                  ...baseList,
                   {
                     number: nextNum,
-                    title: `Chapter 0${nextNum}: New Chapter`,
+                    title: `Chapter ${nextNum < 10 ? `0${nextNum}` : nextNum}: New Chapter`,
                     titleId: `Bab ${nextNum}: Bab Baru`,
                     readTime: '8 min',
-                    paragraphs: ['Tulis paragraf cerita untuk bab ini...'],
-                    paragraphsId: ['Tulis paragraf cerita untuk bab ini...'],
+                    paragraphs: [defaultEn],
+                    paragraphsId: [defaultId],
                     status: 'published',
                   },
                 ]);
-                setEditingFormChapterIdx(formChapters.length);
+                setChapterDraftEn(defaultEn);
+                setChapterDraftId(defaultId);
+                setEditingFormChapterIdx(newIdx);
               }}
               className="px-3 py-1.5 bg-[#23201E] hover:bg-[#38312D] text-white text-xs uppercase tracking-wider font-semibold flex items-center gap-1 cursor-pointer"
             >
@@ -633,7 +708,7 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
             </button>
           </div>
 
-          <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+          <div className="space-y-3 max-h-[34rem] overflow-y-auto pr-1">
             {formChapters.map((ch, idx) => (
               <div
                 key={idx}
@@ -657,7 +732,7 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setEditingFormChapterIdx(editingFormChapterIdx === idx ? null : idx)}
+                      onClick={() => openChapterEditor(idx)}
                       className="text-xs text-[#73665F] hover:text-[#8C3B45] p-1 cursor-pointer"
                       title={isIndo ? 'Ubah Bab' : 'Edit Chapter'}
                     >
@@ -667,10 +742,18 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          const baseList =
+                            editingFormChapterIdx !== null && editingFormChapterIdx !== idx
+                              ? commitChapterDraftToList(formChapters, editingFormChapterIdx, chapterDraftEn, chapterDraftId)
+                              : formChapters;
                           setFormChapters(
-                            formChapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, number: i + 1 }))
+                            baseList.filter((_, i) => i !== idx).map((c, i) => ({ ...c, number: i + 1 }))
                           );
-                          if (editingFormChapterIdx === idx) setEditingFormChapterIdx(null);
+                          if (editingFormChapterIdx === idx) {
+                            setEditingFormChapterIdx(null);
+                          } else if (editingFormChapterIdx !== null && editingFormChapterIdx > idx) {
+                            setEditingFormChapterIdx(editingFormChapterIdx - 1);
+                          }
                         }}
                         className="text-xs text-red-500 hover:text-red-700 p-1 cursor-pointer"
                         title={isIndo ? 'Hapus Bab' : 'Delete Chapter'}
@@ -686,7 +769,7 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
                   <div className="p-4 border-t border-[#E8DFD0] bg-white space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1">
+                        <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
                           Title (EN)
                         </label>
                         <input
@@ -697,11 +780,11 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
                             updated[idx] = { ...updated[idx], title: e.target.value };
                             setFormChapters(updated);
                           }}
-                          className="w-full border border-[#D5C9B8] px-2.5 py-1 text-xs focus:outline-none"
+                          className="w-full border border-[#D5C9B8] px-2.5 py-1 text-xs focus:outline-none focus:border-[#8C3B45]"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1">
+                        <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
                           Title (ID)
                         </label>
                         <input
@@ -712,34 +795,47 @@ export const StoryFormPanel: React.FC<StoryFormPanelProps> = ({
                             updated[idx] = { ...updated[idx], titleId: e.target.value };
                             setFormChapters(updated);
                           }}
-                          className="w-full border border-[#D5C9B8] px-2.5 py-1 text-xs focus:outline-none"
+                          className="w-full border border-[#D5C9B8] px-2.5 py-1 text-xs focus:outline-none focus:border-[#8C3B45]"
                         />
                       </div>
                     </div>
-                    <div>
-                      <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1">
-                        Paragraphs (Separate with double Enter)
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={(ch.paragraphs || []).join('\n\n')}
-                        onChange={(e) => {
-                          const paras = e.target.value.split('\n\n').filter(Boolean);
-                          const updated = [...formChapters];
-                          updated[idx] = {
-                            ...updated[idx],
-                            paragraphs: paras,
-                            paragraphsId: paras,
-                          };
-                          setFormChapters(updated);
-                        }}
-                        className="w-full border border-[#D5C9B8] p-2.5 text-xs focus:outline-none leading-relaxed font-serif"
-                      />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
+                          Paragraphs (EN · English) — Double Enter
+                        </label>
+                        <textarea
+                          rows={5}
+                          value={chapterDraftEn}
+                          onChange={(e) => setChapterDraftEn(e.target.value)}
+                          placeholder="Write English paragraphs (separate paragraphs with double Enter)..."
+                          className="w-full border border-[#D5C9B8] p-2.5 text-xs focus:outline-none focus:border-[#8C3B45] leading-relaxed font-serif"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">
+                          Paragraphs (ID · Bahasa Indonesia) — Enter 2x
+                        </label>
+                        <textarea
+                          rows={5}
+                          value={chapterDraftId}
+                          onChange={(e) => setChapterDraftId(e.target.value)}
+                          placeholder="Tulis paragraf Bahasa Indonesia (pisahkan antar-paragraf dengan Enter 2x)..."
+                          className="w-full border border-[#D5C9B8] p-2.5 text-xs focus:outline-none focus:border-[#8C3B45] leading-relaxed font-serif"
+                        />
+                      </div>
                     </div>
-                    <div className="flex justify-end">
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[10px] text-[#8C7E78]">
+                        {isIndo
+                          ? 'Jika salah satu bahasa dikosongkan, isi bahasa lain otomatis dipakai sebagai cadangan.'
+                          : 'If one language is left blank, the other language is automatically used as fallback.'}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setEditingFormChapterIdx(null)}
+                        onClick={() => openChapterEditor(idx)}
                         className="px-3 py-1 bg-[#8C3B45] text-white text-[11px] uppercase tracking-wider font-medium cursor-pointer"
                       >
                         OK
