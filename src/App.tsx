@@ -18,7 +18,7 @@ import {
   Review,
   User,
 } from './types';
-import { STORIES, AUTHORS } from './data/stories';
+import { STORIES, AUTHORS, LEGACY_COVER_MAP } from './data/stories';
 import { useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -60,7 +60,9 @@ export default function App() {
         { match: ['maya-lin', 'maya lin'], authorId: 'maya-lin', authorName: 'Maya Lin' },
       ];
 
-      return list.map((s) => {
+      return list.map((rawStory) => {
+        const mappedCover = LEGACY_COVER_MAP[rawStory.coverImage];
+        const s = mappedCover ? { ...rawStory, coverImage: mappedCover } : rawStory;
         const idLow = (s.id || '').toLowerCase();
         const titleLow = (s.title || '').toLowerCase();
         const titleIdLow = (s.titleId || '').toLowerCase();

@@ -9,6 +9,25 @@ import {
   story7Chapters,
   story8Chapters,
 } from './storyChapters';
+import coverTheThingsWeNeverSaid from '../assets/images/cover_the_things_we_never_said_1790820363263.jpg';
+import coverAfterTheLastTrain from '../assets/images/cover_after_the_last_train_1790820376491.jpg';
+import coverLettersWeNeverSent from '../assets/images/cover_letters_we_never_sent_1790820392667.jpg';
+import coverSeatBesideWindow from '../assets/images/cover_seat_beside_window_1790820414180.jpg';
+import coverSummerLastBell from '../assets/images/cover_summer_last_bell_1790823035716.jpg';
+import coverAutumnSymphony from '../assets/images/cover_autumn_symphony_1790823736969.jpg';
+import coverStarlitRooftop from '../assets/images/cover_starlit_rooftop_1790823751299.jpg';
+import coverRainyLockers from '../assets/images/cover_rainy_lockers_1790823765188.jpg';
+
+export const LEGACY_COVER_MAP: Record<string, string> = {
+  '/src/assets/images/cover_the_things_we_never_said_1790820363263.jpg': coverTheThingsWeNeverSaid,
+  '/src/assets/images/cover_after_the_last_train_1790820376491.jpg': coverAfterTheLastTrain,
+  '/src/assets/images/cover_letters_we_never_sent_1790820392667.jpg': coverLettersWeNeverSent,
+  '/src/assets/images/cover_seat_beside_window_1790820414180.jpg': coverSeatBesideWindow,
+  '/src/assets/images/cover_summer_last_bell_1790823035716.jpg': coverSummerLastBell,
+  '/src/assets/images/cover_autumn_symphony_1790823736969.jpg': coverAutumnSymphony,
+  '/src/assets/images/cover_starlit_rooftop_1790823751299.jpg': coverStarlitRooftop,
+  '/src/assets/images/cover_rainy_lockers_1790823765188.jpg': coverRainyLockers,
+};
 
 export const AUTHORS: Record<string, Author> = {
   'clemence-roy': {
@@ -93,7 +112,7 @@ export const STORIES: Story[] = [
       'Two childhood classmates spend their final high school year pretending that nothing has changed between them, until the small avoidances they keep practicing begin to demand the truth.',
     descriptionId:
       'Dua teman masa kecil menghabiskan tahun terakhir SMA berpura-pura bahwa tak ada yang berubah di antara mereka, hingga momen-momen kecil yang terus mereka hindari mulai menuntut kejujuran hati.',
-    coverImage: '/src/assets/images/cover_the_things_we_never_said_1790820363263.jpg',
+    coverImage: coverTheThingsWeNeverSaid,
     spineColor: '#362420',
     accentColor: '#8C3B45',
     readTime: '12 Bab · 1.8 jam',
@@ -161,7 +180,7 @@ export const STORIES: Story[] = [
       'A delayed 23:14 commuter train in misty Edinburgh brings together two weary strangers who discover they have been watching each other from opposite benches all autumn long.',
     descriptionId:
       'Kereta komuter malam pukul 23.14 yang terlambat di Edinburgh mempertemukan dua sosok lelah yang menyadari bahwa mereka diam-diam telah saling memperhatikan dari bangku peron sepanjang musim gugur.',
-    coverImage: '/src/assets/images/cover_after_the_last_train_1790820376491.jpg',
+    coverImage: coverAfterTheLastTrain,
     spineColor: '#1F2A38',
     accentColor: '#BFA175',
     readTime: '12 Bab · 1.7 jam',
@@ -207,7 +226,7 @@ export const STORIES: Story[] = [
       'A blue folded letter discovered inside a century-old poetry book at the seaside library sparks an anonymous correspondence that will change two young catalogers forever.',
     descriptionId:
       'Sepucuk surat biru yang terselip di dalam buku puisi berusia seratus tahun di perpustakaan tepi laut memicu korespondensi anonim yang mengubah hidup dua penjaga naskah selamanya.',
-    coverImage: '/src/assets/images/cover_letters_we_never_sent_1790820392667.jpg',
+    coverImage: coverLettersWeNeverSent,
     spineColor: '#4A2A2A',
     accentColor: '#C29B96',
     readTime: '12 Bab · 1.6 jam',
@@ -252,7 +271,7 @@ export const STORIES: Story[] = [
       'A flying math exam paper lands on Hana’s desk in the seaside classroom, setting off an unforgettable season of private tutoring, sunset bicycle rides, and unspoken devotion.',
     descriptionId:
       'Selembar kertas ujian matematika yang terbang mendarat di pangkuan Hana di ruang kelas pesisir laut, memicu musim tak terlupakan penuh bimbingan belajar, boncengan sepeda senja, dan cinta yang tulus.',
-    coverImage: '/src/assets/images/cover_seat_beside_window_1790820414180.jpg',
+    coverImage: coverSeatBesideWindow,
     spineColor: '#2D3A30',
     accentColor: '#8C7E78',
     readTime: '12 Bab · 1.8 jam',
@@ -298,7 +317,7 @@ export const STORIES: Story[] = [
       'On the red clay courts of the French Riviera, two lifelong tennis doubles partners realize their final high school summer is their last chance to admit what lies beyond friendship.',
     descriptionId:
       'Di lapangan tenis tanah liat pesisir Riviera Prancis, dua sahabat pasangan ganda menyadari bahwa musim panas terakhir masa SMA adalah kesempatan terakhir mereka untuk mengakui isi hati.',
-    coverImage: '/src/assets/images/cover_summer_last_bell_1790823035716.jpg',
+    coverImage: coverSummerLastBell,
     spineColor: '#2C3E35',
     accentColor: '#556B2F',
     readTime: '12 Bab · 1.7 jam',
@@ -344,7 +363,7 @@ export const STORIES: Story[] = [
       'Two rival conservatory students forced to share a rehearsal room discover that the cello and piano chords they play begin to express emotions too dangerous to put into words.',
     descriptionId:
       'Dua murid konservatori yang terpaksa berbagi ruang latihan menemukan bahwa akord selo dan tuts piano yang mereka mainkan mulai mengungkapkan perasaan yang terlalu mendalam untuk diucapkan.',
-    coverImage: '/src/assets/images/cover_autumn_symphony_1790823736969.jpg',
+    coverImage: coverAutumnSymphony,
     spineColor: '#4A1E24',
     accentColor: '#B8860B',
     readTime: '12 Bab · 1.8 jam',
@@ -390,7 +409,7 @@ export const STORIES: Story[] = [
       'Two student astronomers sneak into the antique brass rooftop observatory on Friday nights, mapping constellations while learning that the darkest nights reveal the brightest truths.',
     descriptionId:
       'Dua mahasiswa astronomi menyelinap ke observatorium kubah kuningan di atas atap setiap Jumat malam, memetakan rasi bintang sembari menemukan kejujuran paling terang tentang satu sama lain.',
-    coverImage: '/src/assets/images/cover_starlit_rooftop_1790823751299.jpg',
+    coverImage: coverStarlitRooftop,
     spineColor: '#1C2333',
     accentColor: '#C5A880',
     readTime: '12 Bab · 1.7 jam',
@@ -436,7 +455,7 @@ export const STORIES: Story[] = [
       'A yellow folding umbrella left against locker eighteen on a rainy afternoon sparks an unforgettable bond between Nora and Felix, who navigate puddles, sweet jealousy, and the courage to confess.',
     descriptionId:
       'Sebuah payung lipat kuning yang disandarkan di loker nomor delapan belas saat hujan sore memicu ikatan manis antara Nora dan Felix, melintasi genangan air, cemburu manis, hingga pengakuan cinta yang tulus.',
-    coverImage: '/src/assets/images/cover_rainy_lockers_1790823765188.jpg',
+    coverImage: coverRainyLockers,
     spineColor: '#2F3E46',
     accentColor: '#D4A373',
     readTime: '12 Bab · 1.8 jam',
