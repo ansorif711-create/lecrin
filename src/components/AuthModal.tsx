@@ -117,7 +117,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     const safeRole: 'reader' | 'writer' = registerRole === 'writer' ? 'writer' : 'reader';
     const res = register(regName.trim(), regUsername.trim(), regEmail.trim(), regPassword, safeRole);
-    if (res.success && res.user) {
+    if (res.success && res.pendingApproval) {
+      setRegName('');
+      setRegUsername('');
+      setRegEmail('');
+      setRegPassword('');
+      setLoginRoleTab('writer');
+      setIdentifier(res.user?.username || regUsername.trim());
+      setPassword('');
+      setTab('login');
+      setSuccessMsg(
+        isIndo
+          ? 'Pendaftaran Penulis berhasil dikirim! Akun Anda menunggu persetujuan (ACC) Admin sebelum dapat masuk.'
+          : 'Writer registration submitted! Your account is awaiting Admin approval before sign-in.'
+      );
+    } else if (res.success && res.user) {
       onClose();
       if (res.user.role === 'writer') {
         onNavigateToWriter?.();
@@ -365,6 +379,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   {isIndo ? 'Penulis (Writer)' : 'Writer'}
                 </button>
               </div>
+              {registerRole === 'writer' && (
+                <p className="mt-2 px-2.5 py-1.5 bg-[#FDF5E6] border border-[#E5D3A3] text-[10px] text-[#7A5B1D] leading-relaxed">
+                  {isIndo
+                    ? 'Akun Penulis baru wajib menunggu persetujuan (ACC) Admin sebelum dapat masuk.'
+                    : 'New writer accounts require Admin approval before signing in.'}
+                </p>
+              )}
             </div>
             <div>
               <label className="text-[11px] uppercase tracking-wider text-[#73665F] font-medium block mb-1">

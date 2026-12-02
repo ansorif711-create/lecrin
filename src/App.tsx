@@ -27,9 +27,12 @@ import {
   subscribeAdminStories,
   subscribeWriterStories,
   subscribeDeletedStoryIds,
+  subscribeAdminPlatformUsers,
+  subscribeAdminPlatformActivities,
   saveStoryToFirestore,
   deleteStoryFromFirestore,
   syncStoriesToFirestore,
+  syncAdminDirectoryToFirestore,
   isFirebaseAdminUser,
 } from './services/storySyncService';
 import { Navbar } from './components/Navbar';
@@ -57,7 +60,17 @@ import { RecentlyViewedSection } from './components/RecentlyViewedSection';
 import { Footer } from './components/Footer';
 
 export default function App() {
-  const { currentUser, allUsers, switchUser, register, logout, addActivity } = useAuth();
+  const {
+    currentUser,
+    allUsers,
+    activities,
+    switchUser,
+    register,
+    logout,
+    addActivity,
+    mergeRemoteUsers,
+    mergeRemoteActivities,
+  } = useAuth();
   const [currentView, setCurrentView] = useState<ViewMode>('home');
 
   // Language State (Defaults to 'id' as requested, saved to localStorage)
@@ -264,12 +277,25 @@ export default function App() {
       });
     }
 
+    let unsubAdminUsers: (() => void) | undefined;
+    let unsubAdminActivities: (() => void) | undefined;
+    if (isCloudAdmin) {
+      unsubAdminUsers = subscribeAdminPlatformUsers((remoteUsers) => {
+        mergeRemoteUsers(remoteUsers);
+      });
+      unsubAdminActivities = subscribeAdminPlatformActivities((remoteActs) => {
+        mergeRemoteActivities(remoteActs);
+      });
+    }
+
     return () => {
       unsubDeleted();
       unsubStories();
       if (unsubWriterOwn) unsubWriterOwn();
+      if (unsubAdminUsers) unsubAdminUsers();
+      if (unsubAdminActivities) unsubAdminActivities();
     };
-  }, [firebaseUser, currentUser?.role, mergeWithBuiltInAndCache]);
+  }, [firebaseUser, currentUser?.role, mergeWithBuiltInAndCache, mergeRemoteUsers, mergeRemoteActivities]);
 
   const handleManualCloudSync = React.useCallback(async () => {
     const isIndo = language === 'id';
@@ -287,15 +313,41 @@ export default function App() {
     try {
       const ownerAuthorId = currentUser?.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
       const result = await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
+      let extraInfo = '';
+      let rulesOutdated = false;
+      if (isFirebaseAdminUser()) {
+        const dirRes = await syncAdminDirectoryToFirestore(allUsers, activities);
+        rulesOutdated = dirRes.rulesOutdated;
+        if (!dirRes.rulesOutdated && (dirRes.usersSynced > 0 || dirRes.activitiesSynced > 0)) {
+          extraInfo = isIndo
+            ? ` (${dirRes.usersSynced} akun & ${dirRes.activitiesSynced} aktivitas juga dipantau di Firebase).`
+            : ` (${dirRes.usersSynced} accounts & ${dirRes.activitiesSynced} activities synced).`;
+        }
+      }
+      const rulesNote = rulesOutdated
+        ? isIndo
+          ? ' Data akun (platform_users) belum masuk Firebase karena Firestore Rules di lecrin-novel perlu diperbarui & dipublikasikan dulu.'
+          : ' Account directory (platform_users) was blocked — please update and Publish Firestore Rules in lecrin-novel.'
+        : '';
+      const unpubNote =
+        result.unpublishedTitles.length > 0
+          ? isIndo
+            ? ` Catatan: ${result.unpublishedTitles.length} buku belum berstatus Published (${result.unpublishedTitles.slice(0, 3).join(', ')}) sehingga belum tampil di katalog publik.`
+            : ` Note: ${result.unpublishedTitles.length} story/stories are not Published yet.`
+          : '';
       setCloudStatus({
-        type: 'success',
+        type: result.failed > 0 || rulesOutdated ? 'warning' : 'success',
         text: isIndo
-          ? result.uploaded > 0
-            ? `Sinkronisasi selesai: ${result.uploaded} buku berhasil disimpan ke Firestore (lecrin-novel).`
-            : 'Semua buku sudah tersinkronisasi dengan Cloud Firestore (lecrin-novel).'
-          : result.uploaded > 0
-            ? `Sync complete: ${result.uploaded} stories saved to Firestore (lecrin-novel).`
-            : 'All stories are already synced with Cloud Firestore.',
+          ? `${
+              result.uploaded > 0
+                ? `Sinkronisasi selesai: ${result.uploaded} buku berhasil disimpan ke Firestore (lecrin-novel).`
+                : 'Semua buku sudah tersinkronisasi dengan Cloud Firestore (lecrin-novel).'
+            }${extraInfo}${rulesNote}${unpubNote}`
+          : `${
+              result.uploaded > 0
+                ? `Sync complete: ${result.uploaded} stories saved to Firestore (lecrin-novel).`
+                : 'All stories are already synced with Cloud Firestore.'
+            }${extraInfo}${rulesNote}${unpubNote}`,
       });
     } catch (err) {
       console.error('Manual Cloud Sync error:', err);
@@ -306,7 +358,7 @@ export default function App() {
     } finally {
       setCloudSyncing(false);
     }
-  }, [stories, remoteDeletedIds, currentUser, language]);
+  }, [stories, remoteDeletedIds, currentUser, language, allUsers, activities]);
 
   const handleConnectCloudSync = React.useCallback(async () => {
     const isIndo = language === 'id';
@@ -327,15 +379,41 @@ export default function App() {
       }
       const ownerAuthorId = currentUser?.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
       const result = await syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId);
+      let extraInfo = '';
+      let rulesOutdated = false;
+      if (email === ADMIN_CLOUD_EMAIL) {
+        const dirRes = await syncAdminDirectoryToFirestore(allUsers, activities);
+        rulesOutdated = dirRes.rulesOutdated;
+        if (!dirRes.rulesOutdated && (dirRes.usersSynced > 0 || dirRes.activitiesSynced > 0)) {
+          extraInfo = isIndo
+            ? ` + ${dirRes.usersSynced} akun & ${dirRes.activitiesSynced} aktivitas.`
+            : ` + ${dirRes.usersSynced} accounts & ${dirRes.activitiesSynced} activities.`;
+        }
+      }
+      const rulesNote = rulesOutdated
+        ? isIndo
+          ? ' Data akun (platform_users) belum masuk Firebase karena Firestore Rules di lecrin-novel belum diperbarui & dipublikasikan.'
+          : ' Account directory (platform_users) was blocked — please update and Publish Firestore Rules in lecrin-novel.'
+        : '';
+      const unpubNote =
+        result.unpublishedTitles.length > 0
+          ? isIndo
+            ? ` Catatan: ${result.unpublishedTitles.length} buku masih berstatus Draft/Review (${result.unpublishedTitles.slice(0, 3).join(', ')}) — klik Publish di menu Books agar tampil di Vercel.`
+            : ` Note: ${result.unpublishedTitles.length} story/stories are still Draft/Review — publish them in Books to show on Vercel.`
+          : '';
       setCloudStatus({
-        type: 'success',
+        type: result.failed > 0 || rulesOutdated ? 'warning' : 'success',
         text: isIndo
-          ? result.uploaded > 0
-            ? `Terhubung ke lecrin-novel (${email}) — ${result.uploaded} buku berhasil disinkronkan!`
-            : `Terhubung ke lecrin-novel (${email}) — seluruh katalog sudah tersinkron.`
-          : result.uploaded > 0
-            ? `Connected to lecrin-novel (${email}) — ${result.uploaded} stories synced!`
-            : `Connected to lecrin-novel (${email}) — catalog is synced.`,
+          ? `${
+              result.uploaded > 0
+                ? `Terhubung ke lecrin-novel (${email}) — ${result.uploaded} buku berhasil disinkronkan${extraInfo}`
+                : `Terhubung ke lecrin-novel (${email}) — seluruh katalog sudah tersinkron${extraInfo}`
+            }${rulesNote}${unpubNote}`
+          : `${
+              result.uploaded > 0
+                ? `Connected to lecrin-novel (${email}) — ${result.uploaded} stories synced${extraInfo}`
+                : `Connected to lecrin-novel (${email}) — catalog is synced${extraInfo}`
+            }${rulesNote}${unpubNote}`,
       });
     } catch (err) {
       console.error('Google Cloud Sync sign-in error:', err);
@@ -346,14 +424,26 @@ export default function App() {
     } finally {
       setCloudSyncing(false);
     }
-  }, [stories, remoteDeletedIds, currentUser, language]);
+  }, [stories, remoteDeletedIds, currentUser, language, allUsers, activities]);
+
+  const lastSyncedDirSigRef = React.useRef<string>('');
 
   useEffect(() => {
     if (firebaseUser && firebaseUser.emailVerified && (currentUser?.role === 'admin' || currentUser?.role === 'writer')) {
       const ownerAuthorId = currentUser.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
       syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId).catch(() => {});
+      if (currentUser.role === 'admin' && isFirebaseAdminUser()) {
+        const sig = JSON.stringify({
+          u: allUsers.map((u) => `${u.id}:${u.status}:${u.role}:${u.lastLogin}`),
+          a: activities.slice(0, 40).map((a) => a.id),
+        });
+        if (lastSyncedDirSigRef.current !== sig) {
+          lastSyncedDirSigRef.current = sig;
+          syncAdminDirectoryToFirestore(allUsers, activities).catch(() => {});
+        }
+      }
     }
-  }, [firebaseUser, currentUser?.role]);
+  }, [firebaseUser, currentUser?.role, allUsers, activities]);
 
   const publishedStories = React.useMemo(
     () => stories.filter((s) => !s.status || s.status === 'published'),

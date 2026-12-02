@@ -1,5 +1,5 @@
 export type UserRole = 'admin' | 'writer' | 'reader';
-export type UserStatus = 'active' | 'suspended';
+export type UserStatus = 'active' | 'pending' | 'rejected' | 'suspended';
 
 export interface User {
   id: string;

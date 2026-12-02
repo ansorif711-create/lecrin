@@ -171,6 +171,79 @@ service cloud.firestore {
         && data.deletedAtServer is timestamp;
     }
 
+    function isValidPlatformUser(data, userId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'username',
+          'email',
+          'role',
+          'status',
+          'syncedByUid',
+          'syncedAtServer'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'authorId',
+          'name',
+          'username',
+          'email',
+          'role',
+          'status',
+          'avatar',
+          'bio',
+          'createdAt',
+          'lastLogin',
+          'booksReadCount',
+          'syncedByUid',
+          'syncedAtServer'
+        ])
+        && data.id is string && data.id == userId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.username is string && data.username.size() > 0 && data.username.size() <= 80
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.role in ['admin', 'writer', 'reader']
+        && data.status in ['active', 'pending', 'rejected', 'suspended']
+        && data.syncedByUid is string && data.syncedByUid == request.auth.uid
+        && data.syncedAtServer is timestamp
+        && isValidOptionalString(data, 'authorId', 128)
+        && isValidOptionalString(data, 'avatar', 500)
+        && isValidOptionalString(data, 'bio', 1000)
+        && isValidOptionalString(data, 'createdAt', 64)
+        && isValidOptionalString(data, 'lastLogin', 120)
+        && isValidOptionalNumber(data, 'booksReadCount');
+    }
+
+    function isValidPlatformActivity(data, activityId) {
+      return data.keys().hasAll([
+          'id',
+          'type',
+          'title',
+          'username',
+          'timestamp',
+          'syncedByUid',
+          'syncedAtServer'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'type',
+          'title',
+          'username',
+          'timestamp',
+          'detail',
+          'syncedByUid',
+          'syncedAtServer'
+        ])
+        && data.id is string && data.id == activityId
+        && data.type in ['register', 'publish', 'complete', 'save', 'chapter']
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.username is string && data.username.size() > 0 && data.username.size() <= 80
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 64
+        && data.syncedByUid is string && data.syncedByUid == request.auth.uid
+        && data.syncedAtServer is timestamp
+        && isValidOptionalString(data, 'detail', 500);
+    }
+
     // 4. Collection Rules
 
     // Health check document for startup testConnection()
@@ -266,6 +339,47 @@ service cloud.firestore {
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isVerified() && (request.auth.uid == adminId || isAdminEmail());
       allow list, create, update, delete: if false;
+    }
+
+    // Admin-only sanitized user directory (PII isolated strictly to Admin)
+    match /platform_users/{userId} {
+      allow get: if isValidId(userId) && isAdmin();
+      allow list: if isAdminEmail() && existing().id is string;
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidPlatformUser(incoming(), userId)
+        && incoming().syncedAtServer == request.time;
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidPlatformUser(incoming(), userId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorId', 'name', 'username', 'email', 'role', 'status',
+          'avatar', 'bio', 'createdAt', 'lastLogin', 'booksReadCount',
+          'syncedByUid', 'syncedAtServer'
+        ])
+        && incoming().syncedAtServer == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admin-only platform activity stream
+    match /platform_activities/{activityId} {
+      allow get: if isValidId(activityId) && isAdmin();
+      allow list: if isAdminEmail() && existing().id is string;
+      allow create: if isValidId(activityId)
+        && isAdmin()
+        && isValidPlatformActivity(incoming(), activityId)
+        && incoming().syncedAtServer == request.time;
+      allow update: if isValidId(activityId)
+        && isAdmin()
+        && isValidPlatformActivity(incoming(), activityId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'title', 'username', 'timestamp', 'detail',
+          'syncedByUid', 'syncedAtServer'
+        ])
+        && incoming().syncedAtServer == request.time;
+      allow delete: if isValidId(activityId) && isAdmin();
     }
   }
 }

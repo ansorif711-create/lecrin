@@ -193,7 +193,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     // Strict role allowlist: only 'reader' or 'writer' (never 'admin')
     const safeRole: 'reader' | 'writer' = registerRole === 'writer' ? 'writer' : 'reader';
     const res = register(regFullName, regUsername, regEmail, regPassword, safeRole);
-    if (res.success && res.user) {
+    if (res.success && res.pendingApproval) {
+      setRegFullName('');
+      setRegUsername('');
+      setRegEmail('');
+      setRegPassword('');
+      setRegConfirmPassword('');
+      setLoginRoleTab('writer');
+      setIdentifier(res.user?.username || regUsername.trim());
+      setPassword('');
+      setMode('login');
+      onNavigate?.('login');
+      setSuccessMessage(
+        isIndo
+          ? 'Pendaftaran Penulis berhasil dikirim! Akun Anda kini berstatus Menunggu ACC Admin. Anda baru dapat masuk setelah disetujui oleh Administrator.'
+          : 'Writer registration submitted! Your account is awaiting Admin approval (ACC). You can sign in once approved by an Administrator.'
+      );
+    } else if (res.success && res.user) {
       onSuccess(res.user.role, res.user);
     } else {
       setErrorMessage(res.error || (isIndo ? 'Pendaftaran gagal.' : 'Registration failed.'));
@@ -545,6 +561,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   {isIndo ? 'Penulis (Writer)' : 'Writer'}
                 </button>
               </div>
+              {registerRole === 'writer' && (
+                <p className="mt-2 px-3 py-2 bg-[#FDF5E6] border border-[#E5D3A3] text-[11px] text-[#7A5B1D] leading-relaxed">
+                  {isIndo
+                    ? 'Pendaftaran akun Penulis memerlukan persetujuan (ACC) Admin terlebih dahulu sebelum Anda dapat masuk ke Writer Studio.'
+                    : 'Writer accounts require Administrator approval (ACC) before you can sign in to the Writer Studio.'}
+                </p>
+              )}
             </div>
             <div>
               <label className="text-[11px] uppercase tracking-wider text-[#73665F] block mb-1 font-medium">

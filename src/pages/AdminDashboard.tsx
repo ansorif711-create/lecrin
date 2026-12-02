@@ -67,7 +67,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onPublishNotification,
 }) => {
   const isIndo = language === 'id';
-  const { currentUser, allUsers, activities, suspendUser, reactivateUser, addActivity } = useAuth();
+  const {
+    currentUser,
+    allUsers,
+    activities,
+    suspendUser,
+    reactivateUser,
+    approveUser,
+    rejectUser,
+    addActivity,
+  } = useAuth();
 
   // Sidebar navigation tabs
   const [activeSection, setActiveSection] = useState<
@@ -92,7 +101,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Reader & Writer Account Management States
   const [readerSearchQuery, setReaderSearchQuery] = useState('');
-  const [accountRoleFilter, setAccountRoleFilter] = useState<'all' | 'reader' | 'writer'>('all');
+  const [accountRoleFilter, setAccountRoleFilter] = useState<'all' | 'pending_writers' | 'reader' | 'writer'>('all');
   const [selectedReader, setSelectedReader] = useState<User | null>(null);
   const [suspendTargetUser, setSuspendTargetUser] = useState<User | null>(null);
 
@@ -302,9 +311,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Readers & Writers
   const readerAccounts = allUsers.filter((u) => u.role === 'reader');
   const writerAccounts = allUsers.filter((u) => u.role === 'writer');
+  const pendingWriterAccounts = writerAccounts.filter((u) => u.status === 'pending');
   const memberAccounts = allUsers.filter((u) => u.role === 'reader' || u.role === 'writer');
   const filteredReaders = memberAccounts.filter((r) => {
-    const matchesRole = accountRoleFilter === 'all' || r.role === accountRoleFilter;
+    const matchesRole =
+      accountRoleFilter === 'all'
+        ? true
+        : accountRoleFilter === 'pending_writers'
+        ? r.role === 'writer' && r.status === 'pending'
+        : r.role === accountRoleFilter;
     const q = readerSearchQuery.toLowerCase();
     const matchesQuery =
       r.name.toLowerCase().includes(q) ||
@@ -533,9 +548,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <Users className="w-4 h-4" />
                 <span>Readers & Writers</span>
               </div>
-              <span className="text-[10px] bg-[#1E3A2F] text-[#4EBA86] px-1.5 py-0.5 rounded-full">
-                {memberAccounts.length}
-              </span>
+              <div className="flex items-center gap-1">
+                {pendingWriterAccounts.length > 0 && (
+                  <span className="text-[10px] bg-[#D97706] text-white px-1.5 py-0.5 rounded-full font-bold">
+                    {pendingWriterAccounts.length} ACC
+                  </span>
+                )}
+                <span className="text-[10px] bg-[#1E3A2F] text-[#4EBA86] px-1.5 py-0.5 rounded-full">
+                  {memberAccounts.length}
+                </span>
+              </div>
             </button>
 
             <button
@@ -817,14 +839,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       Registered Readers & Writers
                     </h4>
                     <p className="text-xs text-[#73665F] font-light leading-relaxed mb-4">
-                      {readerAccounts.length} readers and {writerAccounts.length} writers are registered on the platform. Monitor accounts and manage access.
+                      {pendingWriterAccounts.length > 0
+                        ? isIndo
+                          ? `${pendingWriterAccounts.length} pengajuan penulis baru menunggu ACC Admin. Total ${readerAccounts.length} pembaca & ${writerAccounts.length} penulis.`
+                          : `${pendingWriterAccounts.length} new writer registrations await Admin ACC. ${readerAccounts.length} readers & ${writerAccounts.length} writers registered.`
+                        : `${readerAccounts.length} readers and ${writerAccounts.length} writers are registered on the platform. Monitor accounts and manage access.`}
                     </p>
                     <button
-                      onClick={() => setActiveSection('readers')}
+                      onClick={() => {
+                        if (pendingWriterAccounts.length > 0) {
+                          setAccountRoleFilter('pending_writers');
+                        }
+                        setActiveSection('readers');
+                      }}
                       className="w-full py-2 border border-[#D5C9B8] hover:border-[#8C3B45] text-xs uppercase tracking-wider font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[#23201E] hover:text-[#8C3B45]"
                     >
                       <Users className="w-3.5 h-3.5" />
-                      <span>Inspect Accounts</span>
+                      <span>
+                        {pendingWriterAccounts.length > 0
+                          ? (isIndo ? `ACC Penulis (${pendingWriterAccounts.length})` : `Review Writers (${pendingWriterAccounts.length})`)
+                          : 'Inspect Accounts'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1102,10 +1137,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <select
                     value={accountRoleFilter}
-                    onChange={(e) => setAccountRoleFilter(e.target.value as 'all' | 'reader' | 'writer')}
+                    onChange={(e) => setAccountRoleFilter(e.target.value as 'all' | 'pending_writers' | 'reader' | 'writer')}
                     className="border border-[#D5C9B8] bg-white px-3 py-1.5 text-xs text-[#23201E] focus:outline-none cursor-pointer"
                   >
                     <option value="all">All Roles ({memberAccounts.length})</option>
+                    <option value="pending_writers">
+                      {isIndo ? `Menunggu ACC Penulis (${pendingWriterAccounts.length})` : `Pending Writer ACC (${pendingWriterAccounts.length})`}
+                    </option>
                     <option value="writer">Penulis / Writers ({writerAccounts.length})</option>
                     <option value="reader">Pembaca / Readers ({readerAccounts.length})</option>
                   </select>
@@ -1122,6 +1160,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
               </div>
+
+              {pendingWriterAccounts.length > 0 && (
+                <div className="p-4 bg-[#FDF5E6] border border-[#E5D3A3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-[#6B4E16]">
+                    <span className="font-semibold block">
+                      {isIndo
+                        ? `${pendingWriterAccounts.length} pendaftaran akun Penulis menunggu persetujuan (ACC) Anda`
+                        : `${pendingWriterAccounts.length} new Writer registrations await your Admin approval`}
+                    </span>
+                    <span className="text-[11px] opacity-85">
+                      {isIndo
+                        ? 'Penulis baru tidak dapat masuk ke Writer Studio sebelum Anda menekan tombol Setujui (ACC).'
+                        : 'New writers cannot access Writer Studio until you click Approve (ACC).'}
+                    </span>
+                  </div>
+                  {accountRoleFilter !== 'pending_writers' && (
+                    <button
+                      type="button"
+                      onClick={() => setAccountRoleFilter('pending_writers')}
+                      className="px-3 py-1.5 bg-[#8C3B45] text-white text-[11px] uppercase tracking-wider font-semibold cursor-pointer shrink-0"
+                    >
+                      {isIndo ? 'Tampilkan Menunggu ACC' : 'Filter Pending ACC'}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* 24. ADMIN ACCOUNTS TABLE (READERS & WRITERS) */}
               <div className="bg-white border border-[#E8DFD0] overflow-hidden shadow-xs">
@@ -1201,10 +1265,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 className={`inline-flex items-center px-2 py-0.5 text-[10px] uppercase font-semibold rounded-full ${
                                   account.status === 'suspended'
                                     ? 'bg-red-100 text-red-700'
+                                    : account.status === 'pending'
+                                    ? 'bg-[#FEF3C7] text-[#92400E] border border-[#F5D060]'
+                                    : account.status === 'rejected'
+                                    ? 'bg-[#F3F4F6] text-[#4B5563]'
                                     : 'bg-[#E0F3EA] text-[#1E3A2F]'
                                 }`}
                               >
-                                {account.status || 'active'}
+                                {account.status === 'pending'
+                                  ? (isIndo ? 'Menunggu ACC' : 'Pending ACC')
+                                  : account.status === 'rejected'
+                                  ? (isIndo ? 'Ditolak' : 'Rejected')
+                                  : account.status || 'active'}
                               </span>
                             </td>
 
@@ -1218,7 +1290,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   View
                                 </button>
 
-                                {account.status === 'suspended' ? (
+                                {account.status === 'pending' ? (
+                                  <>
+                                    <button
+                                      onClick={() => {
+                                        approveUser(account.id);
+                                        showBanner(
+                                          isIndo
+                                            ? `Akun penulis @${account.username} berhasil di-ACC dan kini aktif.`
+                                            : `Writer account @${account.username} approved.`
+                                        );
+                                      }}
+                                      className="px-2.5 py-1 bg-[#1E3A2F] hover:bg-[#2C5741] text-white text-xs font-medium cursor-pointer transition-colors"
+                                    >
+                                      {isIndo ? 'Setujui (ACC)' : 'Approve'}
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        rejectUser(account.id);
+                                        showBanner(
+                                          isIndo
+                                            ? `Pengajuan akun @${account.username} ditolak.`
+                                            : `Account @${account.username} rejected.`
+                                        );
+                                      }}
+                                      className="px-2 py-1 text-xs text-red-600 hover:underline cursor-pointer"
+                                    >
+                                      {isIndo ? 'Tolak' : 'Reject'}
+                                    </button>
+                                  </>
+                                ) : account.status === 'rejected' ? (
+                                  <button
+                                    onClick={() => {
+                                      approveUser(account.id);
+                                      showBanner(
+                                        isIndo
+                                          ? `Akun @${account.username} diaktifkan kembali.`
+                                          : `Account @${account.username} activated.`
+                                      );
+                                    }}
+                                    className="px-2 py-1 text-xs text-[#2C6E49] hover:underline cursor-pointer"
+                                  >
+                                    {isIndo ? 'Setujui / Aktifkan' : 'Approve'}
+                                  </button>
+                                ) : account.status === 'suspended' ? (
                                   <button
                                     onClick={() => {
                                       reactivateUser(account.id);

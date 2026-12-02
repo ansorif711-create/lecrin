@@ -245,6 +245,111 @@
         }
       },
       "required": ["storyId", "deletedByUid", "deletedAtServer"]
+    },
+    "PlatformUser": {
+      "title": "PlatformUser",
+      "description": "Sanitized reader or writer account record mirrored by Admin for cloud monitoring (never includes passwords or hashes).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "writer", "reader"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "rejected", "suspended"]
+        },
+        "avatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastLogin": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "booksReadCount": {
+          "type": "number"
+        },
+        "syncedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "syncedAtServer": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "username", "email", "role", "status", "syncedByUid", "syncedAtServer"]
+    },
+    "PlatformActivity": {
+      "title": "PlatformActivity",
+      "description": "Recent literary platform activity item mirrored by Admin for cloud monitoring.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["register", "publish", "complete", "save", "chapter"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "syncedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "syncedAtServer": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "type", "title", "username", "timestamp", "syncedByUid", "syncedAtServer"]
     }
   },
   "firestore": {
@@ -265,6 +370,18 @@
         "$ref": "#/entities/DeletedStoryMarker"
       },
       "description": "Tombstones for built-in stories explicitly removed by administrators."
+    },
+    "/platform_users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlatformUser"
+      },
+      "description": "Admin-only sanitized directory of readers, writers, and pending writer approvals."
+    },
+    "/platform_activities/{activityId}": {
+      "schema": {
+        "$ref": "#/entities/PlatformActivity"
+      },
+      "description": "Admin-only log of platform registration, reading, and publishing activity."
     }
   }
 }

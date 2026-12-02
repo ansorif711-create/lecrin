@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, ActivityItem, PasswordResetToken } from '../types';
 import { INITIAL_USERS, INITIAL_ACTIVITIES } from '../data/mockUsers';
 
@@ -13,11 +13,15 @@ interface AuthContextType {
     email: string,
     password?: string,
     role?: 'reader' | 'writer'
-  ) => { success: boolean; error?: string; user?: User };
+  ) => { success: boolean; error?: string; user?: User; pendingApproval?: boolean };
   logout: () => void;
   switchUser: (user: User) => void;
   suspendUser: (userId: string) => void;
   reactivateUser: (userId: string) => void;
+  approveUser: (userId: string) => void;
+  rejectUser: (userId: string) => void;
+  mergeRemoteUsers: (remoteUsers: User[]) => void;
+  mergeRemoteActivities: (remoteActivities: ActivityItem[]) => void;
   addActivity: (activity: Omit<ActivityItem, 'id'>) => void;
   requestPasswordReset: (email: string) => Promise<{
     success: boolean;
@@ -66,6 +70,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && parsed.id) {
+          if (parsed.status && parsed.status !== 'active') {
+            return null;
+          }
           if ((parsed.role as string) === 'author') {
             return { ...parsed, role: 'writer' };
           }
@@ -151,6 +158,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
+    if (user.status === 'pending') {
+      return {
+        success: false,
+        error: 'Akun Penulis Anda masih menunggu persetujuan (ACC) Administrator. Silakan tunggu konfirmasi Admin sebelum masuk.',
+      };
+    }
+
+    if (user.status === 'rejected') {
+      return {
+        success: false,
+        error: 'Pengajuan akun Penulis Anda tidak disetujui oleh Administrator.',
+      };
+    }
+
     if (requiredRole && user.role !== requiredRole) {
       return {
         success: false,
@@ -189,7 +210,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     email: string,
     password?: string,
     requestedRole: 'reader' | 'writer' = 'reader'
-  ): { success: boolean; error?: string; user?: User } => {
+  ): { success: boolean; error?: string; user?: User; pendingApproval?: boolean } => {
     const cleanUser = username.trim().toLowerCase();
     const cleanEmail = email.trim().toLowerCase();
 
@@ -208,24 +229,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    const userId = assignedRole === 'writer' ? `writer-${Date.now()}` : `reader-${Date.now()}`;
+    const isWriterSignup = assignedRole === 'writer';
+    const userId = isWriterSignup ? `writer-${Date.now()}` : `reader-${Date.now()}`;
     const newUser: User = {
       id: userId,
-      ...(assignedRole === 'writer' ? { authorId: userId } : {}),
+      ...(isWriterSignup ? { authorId: userId } : {}),
       name: name.trim(),
       username: cleanUser,
       email: cleanEmail,
       password: password || 'password123',
       role: assignedRole,
-      status: 'active',
+      status: isWriterSignup ? 'pending' : 'active',
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
       bio:
-        assignedRole === 'writer'
-          ? 'Penulis karya sastra original di platform L’ÉCRIN.'
+        isWriterSignup
+          ? 'Calon penulis karya sastra original di platform L’ÉCRIN.'
           : 'Pembaca baru di platform sastra L’ÉCRIN.',
       createdAt: 'Hari ini',
-      lastLogin: 'Baru saja (Sedang Aktif)',
-      ...(assignedRole === 'reader'
+      lastLogin: isWriterSignup ? 'Menunggu ACC Admin' : 'Baru saja (Sedang Aktif)',
+      ...(!isWriterSignup
         ? {
             booksReadCount: 0,
             currentlyReading: 'Menjelajahi koleksi novel',
@@ -236,20 +258,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setAllUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
+
+    if (!isWriterSignup) {
+      setCurrentUser(newUser);
+    }
 
     addActivity({
       type: 'register',
-      title: assignedRole === 'writer' ? 'Penulis baru mendaftar' : 'Pembaca baru mendaftar',
+      title: isWriterSignup
+        ? 'Pengajuan akun penulis baru (menunggu ACC)'
+        : 'Pembaca baru mendaftar',
       username: newUser.username,
       timestamp: 'Baru saja',
-      detail:
-        assignedRole === 'writer'
-          ? `${newUser.name} resmi bergabung sebagai penulis`
-          : `${newUser.name} resmi bergabung sebagai pembaca`,
+      detail: isWriterSignup
+        ? `${newUser.name} mengajukan pendaftaran penulis & menunggu persetujuan Admin`
+        : `${newUser.name} resmi bergabung sebagai pembaca`,
     });
 
-    return { success: true, user: newUser };
+    return {
+      success: true,
+      user: newUser,
+      pendingApproval: isWriterSignup,
+    };
   };
 
   const logout = () => {
@@ -257,6 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchUser = (user: User) => {
+    if (user.status !== 'active') return;
     setCurrentUser(user);
   };
 
@@ -274,6 +305,102 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       prev.map((u) => (u.id === userId ? { ...u, status: 'active' } : u))
     );
   };
+
+  const approveUser = (userId: string) => {
+    const target = allUsers.find((u) => u.id === userId);
+    setAllUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              status: 'active',
+              lastLogin:
+                u.lastLogin === 'Menunggu ACC Admin' || !u.lastLogin
+                  ? 'Disetujui Admin (Siap masuk)'
+                  : u.lastLogin,
+            }
+          : u
+      )
+    );
+    if (target) {
+      addActivity({
+        type: 'register',
+        title: 'Admin menyetujui akun penulis (ACC)',
+        username: target.username,
+        timestamp: 'Baru saja',
+        detail: `Akun penulis ${target.name} (@${target.username}) telah di-ACC oleh Administrator`,
+      });
+    }
+  };
+
+  const rejectUser = (userId: string) => {
+    const target = allUsers.find((u) => u.id === userId);
+    setAllUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, status: 'rejected' } : u))
+    );
+    if (currentUser?.id === userId) {
+      setCurrentUser(null);
+    }
+    if (target) {
+      addActivity({
+        type: 'register',
+        title: 'Admin menolak pengajuan akun penulis',
+        username: target.username,
+        timestamp: 'Baru saja',
+        detail: `Pengajuan akun penulis ${target.name} (@${target.username}) ditolak`,
+      });
+    }
+  };
+
+  const mergeRemoteUsers = useCallback((remoteUsers: User[]) => {
+    if (!Array.isArray(remoteUsers) || remoteUsers.length === 0) return;
+    setAllUsers((prev) => {
+      const localIndexById = new Map(prev.map((u, idx) => [u.id, idx]));
+      let changed = false;
+      const merged = [...prev];
+
+      for (const remote of remoteUsers) {
+        if (!remote?.id) continue;
+        const existingIdx = localIndexById.get(remote.id);
+        if (existingIdx === undefined) {
+          merged.push(remote);
+          localIndexById.set(remote.id, merged.length - 1);
+          changed = true;
+        } else {
+          const local = merged[existingIdx];
+          const nextUser: User = {
+            ...local,
+            ...remote,
+            password: local.password ?? remote.password,
+            passwordHash: local.passwordHash ?? remote.passwordHash,
+          };
+          const same =
+            local.name === nextUser.name &&
+            local.username === nextUser.username &&
+            local.email === nextUser.email &&
+            local.role === nextUser.role &&
+            local.status === nextUser.status &&
+            local.lastLogin === nextUser.lastLogin &&
+            local.bio === nextUser.bio;
+          if (!same) {
+            merged[existingIdx] = nextUser;
+            changed = true;
+          }
+        }
+      }
+      return changed ? merged : prev;
+    });
+  }, []);
+
+  const mergeRemoteActivities = useCallback((remoteActivities: ActivityItem[]) => {
+    if (!Array.isArray(remoteActivities) || remoteActivities.length === 0) return;
+    setActivities((prev) => {
+      const seen = new Set(prev.map((a) => a.id));
+      const additions = remoteActivities.filter((a) => a?.id && !seen.has(a.id));
+      if (additions.length === 0) return prev;
+      return [...prev, ...additions].slice(0, 60);
+    });
+  }, []);
 
   // Persistent password reset tokens storage
   const [resetTokens, setResetTokens] = useState<PasswordResetToken[]>(() => {
@@ -550,6 +677,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         switchUser,
         suspendUser,
         reactivateUser,
+        approveUser,
+        rejectUser,
+        mergeRemoteUsers,
+        mergeRemoteActivities,
         addActivity,
         requestPasswordReset,
         verifyResetToken,
