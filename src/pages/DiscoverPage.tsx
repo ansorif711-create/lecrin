@@ -151,6 +151,25 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
         }
         stories={trendingStories}
         onRead={onRead}
+        onOpenBookDetail={onOpenBookDetail}
+        onToggleSave={onToggleSave}
+        savedStoryIds={savedStoryIds}
+        onAuthorClick={onAuthorClick}
+        language={language}
+      />
+
+      {/* 2b. Complete Catalog Shelf (ensures every published book is always visible) */}
+      <StoryShelf
+        title={isIndo ? 'Semua Koleksi Novel Terbit' : 'All Published Novels'}
+        kicker={isIndo ? 'Katalog Lengkap' : 'Complete Catalog'}
+        subtitle={
+          isIndo
+            ? 'Seluruh novel dan karya terbaru yang telah diterbitkan di ruang baca L’ÉCRIN.'
+            : 'Every original novel and newly published edition in the L’ÉCRIN library.'
+        }
+        stories={stories}
+        onRead={onRead}
+        onOpenBookDetail={onOpenBookDetail}
         onToggleSave={onToggleSave}
         savedStoryIds={savedStoryIds}
         onAuthorClick={onAuthorClick}
@@ -175,7 +194,7 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-            {editorsPicks.slice(0, 3).map((story) => {
+            {editorsPicks.map((story) => {
               const itemTitle = isIndo ? (story.titleId || story.title) : story.title;
               const itemDesc = isIndo ? (story.descriptionId || story.description) : story.description;
               return (
@@ -184,12 +203,14 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
                   className="flex flex-col justify-between p-6 bg-[#F6F1EA] border border-[#E8DFC8]"
                 >
                   <div>
-                    <div className="aspect-[3/4] mb-5 overflow-hidden rounded-[2px] bg-[#2A2220] shadow-sm cursor-pointer">
+                    <div
+                      onClick={() => (onOpenBookDetail ? onOpenBookDetail(story) : onRead(story))}
+                      className="aspect-[3/4] mb-5 overflow-hidden rounded-[2px] bg-[#2A2220] shadow-sm cursor-pointer"
+                    >
                       <img
                         src={story.coverImage}
                         alt={itemTitle}
                         referrerPolicy="no-referrer"
-                        onClick={() => onRead(story)}
                         className="w-full h-full object-cover hover:scale-103 transition-transform duration-500"
                       />
                     </div>

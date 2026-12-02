@@ -88,7 +88,7 @@ export const MoodSelector: React.FC<MoodSelectorProps> = ({
 
         {/* Curated Recommendations for Selected Mood */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          {filteredStories.slice(0, 4).map((story) => (
+          {filteredStories.map((story) => (
             <StoryCard
               key={story.id}
               story={story}

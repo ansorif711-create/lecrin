@@ -8,7 +8,6 @@ import {
   Lock,
   User as UserIcon,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 
 interface AuthModalProps {
@@ -192,26 +191,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        {/* Masuk Cepat sebagai Pembaca Langsung */}
-        {tab === 'login' && (
-          <div className="mb-4">
-            <button
-              type="button"
-              onClick={() => {
-                const res = login('madeleine', 'password123');
-                if (res.success && res.user) {
-                  onClose();
-                  onReaderLoginSuccess?.(res.user);
-                }
-              }}
-              className="w-full py-2.5 px-3 bg-gradient-to-r from-[#FFFDF9] via-[#FAF6F0] to-[#F5ECE0] hover:from-[#F5ECE0] hover:to-[#FAF6F0] border border-[#D4AF37]/90 rounded-xs text-[#7A5B20] text-xs font-serif font-medium tracking-wide flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs cursor-pointer transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#B38728]" />
-              <span>{isIndo ? '✦ Masuk Cepat sebagai Pembaca (Madeleine) ✦' : '✦ Quick Reader Sign In (Madeleine) ✦'}</span>
-            </button>
-          </div>
-        )}
-
         {/* Notifications */}
         {errorMsg && (
           <div className="mb-4 p-3 bg-[#8C3B45]/10 border border-[#8C3B45]/30 text-[#8C3B45] text-xs flex items-center gap-2">
@@ -273,7 +252,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={loginRoleTab === 'writer' ? 'clemence / clemence@lecrin.id' : 'admin / madeleine'}
+                  placeholder={
+                    loginRoleTab === 'writer'
+                      ? isIndo
+                        ? 'username atau email penulis'
+                        : 'writer username or email'
+                      : isIndo
+                      ? 'username atau email'
+                      : 'username or email'
+                  }
                   className="w-full bg-white border border-[#D5C9B8] pl-9.5 pr-3.5 py-2.5 text-xs text-[#23201E] focus:border-[#8C3B45] focus:outline-none transition-colors"
                 />
               </div>
@@ -306,83 +293,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full bg-white border border-[#D5C9B8] pl-9.5 pr-3.5 py-2.5 text-xs text-[#23201E] focus:border-[#8C3B45] focus:outline-none transition-colors"
                 />
               </div>
-            </div>
-
-            {/* Quick Demo Hint */}
-            <div className="p-2.5 bg-[#F5F0EA] border border-[#E8DFD0] rounded-xs text-[10px] text-[#73665F] flex flex-wrap items-center justify-between gap-2">
-              <span>{loginRoleTab === 'writer' ? 'Akun Penulis:' : 'Akun Demo:'}</span>
-              {loginRoleTab === 'writer' ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {[
-                    { u: 'euphamia', label: 'euphamia' },
-                    { u: 'clemence', label: 'clemence' },
-                    { u: 'julian', label: 'julian' },
-                    { u: 'camille', label: 'camille' },
-                    { u: 'sophie', label: 'sophie' },
-                    { u: 'kenji', label: 'kenji' },
-                    { u: 'maya', label: 'maya' },
-                  ].map((w, idx) => (
-                    <React.Fragment key={w.u}>
-                      {idx > 0 && <span className="text-[#D5C9B8]">·</span>}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLoginRoleTab('writer');
-                          setIdentifier(w.u);
-                          setPassword('password123');
-                        }}
-                        className="font-medium text-[#7A5B20] hover:underline cursor-pointer"
-                      >
-                        {w.label}
-                      </button>
-                    </React.Fragment>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginRoleTab('all');
-                      setIdentifier('admin');
-                      setPassword('admin');
-                    }}
-                    className="font-medium text-[#8C3B45] hover:underline cursor-pointer"
-                  >
-                    Admin (admin / admin)
-                  </button>
-                  <span className="text-[#D5C9B8]">·</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginRoleTab('writer');
-                      setIdentifier('euphamia');
-                      setPassword('password123');
-                    }}
-                    className="font-medium text-[#7A5B20] hover:underline cursor-pointer"
-                  >
-                    Penulis (euphamia)
-                  </button>
-                  <span className="text-[#D5C9B8]">·</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const res = login('madeleine', 'password123');
-                      if (res.success && res.user) {
-                        onClose();
-                        onReaderLoginSuccess?.(res.user);
-                      } else {
-                        setIdentifier('madeleine');
-                        setPassword('password123');
-                      }
-                    }}
-                    className="font-medium text-[#3D5A45] hover:underline cursor-pointer"
-                    title={isIndo ? 'Masuk langsung sebagai Pembaca' : 'Sign in as Reader'}
-                  >
-                    Pembaca (madeleine)
-                  </button>
-                </div>
-              )}
             </div>
 
             <button
@@ -465,7 +375,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 required
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
-                placeholder="Madeleine Vance"
+                placeholder={isIndo ? 'Nama lengkap Anda' : 'Your full name'}
                 className="w-full bg-white border border-[#D5C9B8] px-3 py-2 text-xs text-[#23201E] focus:border-[#8C3B45] focus:outline-none"
               />
             </div>
@@ -479,7 +389,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 required
                 value={regUsername}
                 onChange={(e) => setRegUsername(e.target.value)}
-                placeholder="madeleine_v"
+                placeholder={isIndo ? 'username_anda' : 'your_username'}
                 className="w-full bg-white border border-[#D5C9B8] px-3 py-2 text-xs text-[#23201E] focus:border-[#8C3B45] focus:outline-none"
               />
             </div>
@@ -493,7 +403,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 required
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="pembaca@lecrin.id"
+                placeholder="nama@domain.com"
                 className="w-full bg-white border border-[#D5C9B8] px-3 py-2 text-xs text-[#23201E] focus:border-[#8C3B45] focus:outline-none"
               />
             </div>

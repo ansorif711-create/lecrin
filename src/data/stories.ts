@@ -29,6 +29,34 @@ export const LEGACY_COVER_MAP: Record<string, string> = {
   '/src/assets/images/cover_rainy_lockers_1790823765188.jpg': coverRainyLockers,
 };
 
+const COVER_FILENAME_MATCHERS: Array<{ token: string; asset: string }> = [
+  { token: 'cover_the_things_we_never_said', asset: coverTheThingsWeNeverSaid },
+  { token: 'cover_after_the_last_train', asset: coverAfterTheLastTrain },
+  { token: 'cover_letters_we_never_sent', asset: coverLettersWeNeverSent },
+  { token: 'cover_seat_beside_window', asset: coverSeatBesideWindow },
+  { token: 'cover_summer_last_bell', asset: coverSummerLastBell },
+  { token: 'cover_autumn_symphony', asset: coverAutumnSymphony },
+  { token: 'cover_starlit_rooftop', asset: coverStarlitRooftop },
+  { token: 'cover_rainy_lockers', asset: coverRainyLockers },
+];
+
+export const resolveStoryCover = (coverImage: string, storyId?: string): string => {
+  if (!coverImage) {
+    const fallback = STORIES.find((b) => b.id === storyId);
+    return fallback ? fallback.coverImage : '';
+  }
+  if (coverImage.startsWith('data:image')) return coverImage;
+  if (LEGACY_COVER_MAP[coverImage]) return LEGACY_COVER_MAP[coverImage];
+  const matchedToken = COVER_FILENAME_MATCHERS.find((m) => coverImage.includes(m.token));
+  if (matchedToken) return matchedToken.asset;
+  // If an old non-external /assets/ or /src/ path was cached for a built-in story, restore its bundled cover
+  if (!coverImage.startsWith('http://') && !coverImage.startsWith('https://')) {
+    const builtIn = STORIES.find((b) => b.id === storyId);
+    if (builtIn) return builtIn.coverImage;
+  }
+  return coverImage;
+};
+
 export const AUTHORS: Record<string, Author> = {
   'clemence-roy': {
     id: 'clemence-roy',

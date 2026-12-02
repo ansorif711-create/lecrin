@@ -18,7 +18,7 @@ import {
   Review,
   User,
 } from './types';
-import { STORIES, AUTHORS, LEGACY_COVER_MAP } from './data/stories';
+import { STORIES, AUTHORS, resolveStoryCover } from './data/stories';
 import { useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -61,8 +61,8 @@ export default function App() {
       ];
 
       return list.map((rawStory) => {
-        const mappedCover = LEGACY_COVER_MAP[rawStory.coverImage];
-        const s = mappedCover ? { ...rawStory, coverImage: mappedCover } : rawStory;
+        const resolvedCover = resolveStoryCover(rawStory.coverImage, rawStory.id);
+        const s = resolvedCover !== rawStory.coverImage ? { ...rawStory, coverImage: resolvedCover } : rawStory;
         const idLow = (s.id || '').toLowerCase();
         const titleLow = (s.title || '').toLowerCase();
         const titleIdLow = (s.titleId || '').toLowerCase();
@@ -107,7 +107,21 @@ export default function App() {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const normalized = normalizeCreatorStories(parsed);
+          let deletedIds = new Set<string>();
+          try {
+            const deletedRaw = localStorage.getItem('lecrin_deleted_story_ids');
+            if (deletedRaw) {
+              const deletedArr = JSON.parse(deletedRaw);
+              if (Array.isArray(deletedArr)) deletedIds = new Set(deletedArr);
+            }
+          } catch (e) {}
+
+          const existingIds = new Set(parsed.map((item: Story) => item.id));
+          const missingBuiltIn = STORIES.filter(
+            (builtIn) => !existingIds.has(builtIn.id) && !deletedIds.has(builtIn.id)
+          );
+          const merged = [...parsed, ...missingBuiltIn];
+          const normalized = normalizeCreatorStories(merged);
           try {
             localStorage.setItem('lecrin_published_stories', JSON.stringify(normalized));
           } catch (e) {}
@@ -673,6 +687,11 @@ export default function App() {
       const updated = prev.filter((s) => s.id !== storyId);
       try {
         localStorage.setItem('lecrin_published_stories', JSON.stringify(updated));
+        const deletedRaw = localStorage.getItem('lecrin_deleted_story_ids');
+        const deletedArr: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
+        if (Array.isArray(deletedArr) && !deletedArr.includes(storyId)) {
+          localStorage.setItem('lecrin_deleted_story_ids', JSON.stringify([...deletedArr, storyId]));
+        }
       } catch (e) {}
       return updated;
     });
