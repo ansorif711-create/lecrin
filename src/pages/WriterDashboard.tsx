@@ -344,6 +344,31 @@ export const WriterDashboard: React.FC<WriterDashboardProps> = ({
           </div>
         </header>
 
+        {/* Cloud Sync Connection Warning when not yet linked to Firebase */}
+        {!cloudConnected && !cloudStatus && onConnectCloudSync && (
+          <div className="px-8 py-3 border-b bg-[#5B4112] text-[#FDF2DC] border-[#825F1C] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <span>
+              {isIndo
+                ? 'Sync Cloud Firebase belum aktif — buku/bab baru hanya tersimpan di browser ini dan belum masuk ke koleksi stories di Firebase sebelum Anda menghubungkan Google Sync Cloud.'
+                : 'Firebase Cloud Sync is not connected yet — new stories are saved only in this browser and will not appear in Firebase Firestore until you enable Cloud Sync.'}
+            </span>
+            <button
+              type="button"
+              onClick={onConnectCloudSync}
+              disabled={cloudSyncing}
+              className="px-3.5 py-1.5 bg-[#FAF7F2] hover:bg-white text-[#23201E] text-[11px] uppercase tracking-[0.14em] font-semibold shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              {cloudSyncing
+                ? isIndo
+                  ? 'Menghubungkan...'
+                  : 'Connecting...'
+                : isIndo
+                ? 'Hubungkan Sync Cloud'
+                : 'Enable Cloud Sync'}
+            </button>
+          </div>
+        )}
+
         {/* Cloud Sync Status Banner */}
         {cloudStatus && (
           <div

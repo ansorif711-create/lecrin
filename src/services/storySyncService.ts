@@ -304,7 +304,7 @@ export async function saveStoryToFirestore(story: Story): Promise<boolean> {
     return false;
   }
 
-  const safeId = story.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
+  const safeId = normalizeFirestoreId(story.id, 'story');
   const docPath = `stories/${safeId}`;
   const docRef = doc(db, 'stories', safeId);
 
@@ -411,7 +411,7 @@ export async function syncStoriesToFirestore(
   localStories: Story[],
   deletedIds: Set<string>,
   onlyAuthorId?: string
-): Promise<{ uploaded: number; failed: number; unpublishedTitles: string[] }> {
+): Promise<{ uploaded: number; failed: number; unpublishedTitles: string[]; firstError?: unknown }> {
   const user = auth.currentUser;
   if (!user || !user.emailVerified) {
     return { uploaded: 0, failed: 0, unpublishedTitles: [] };
@@ -436,6 +436,7 @@ export async function syncStoriesToFirestore(
 
   let uploaded = 0;
   let failed = 0;
+  let firstError: unknown = undefined;
   const unpublishedTitles: string[] = [];
 
   for (const story of localStories) {
@@ -449,15 +450,18 @@ export async function syncStoriesToFirestore(
     if (!isAdmin && BUILT_IN_IDS.has(story.id)) continue;
 
     try {
-      await saveStoryToFirestore(story);
-      uploaded += 1;
+      const saved = await saveStoryToFirestore(story);
+      if (saved) {
+        uploaded += 1;
+      }
     } catch (err) {
       failed += 1;
+      if (firstError === undefined) firstError = err;
       console.error(`Failed syncing story "${story.title}" (${safeId}):`, err);
     }
   }
 
-  return { uploaded, failed, unpublishedTitles };
+  return { uploaded, failed, unpublishedTitles, firstError };
 }
 
 export function subscribeAdminPlatformUsers(

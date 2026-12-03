@@ -245,36 +245,63 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    let latestRemoteStories: Story[] = [];
+    let latestPublicStories: Story[] = [];
+    let latestWriterStories: Story[] = [];
     let latestDeletedIds = new Set<string>();
+
+    const emitMergedRemote = () => {
+      const byId = new Map<string, Story>();
+      latestPublicStories.forEach((s) => byId.set(s.id, s));
+      latestWriterStories.forEach((s) => byId.set(s.id, s));
+      mergeWithBuiltInAndCache(Array.from(byId.values()), latestDeletedIds);
+    };
 
     const unsubDeleted = subscribeDeletedStoryIds((delIds) => {
       latestDeletedIds = delIds;
       setRemoteDeletedIds(delIds);
-      if (latestRemoteStories.length > 0 || delIds.size > 0) {
-        mergeWithBuiltInAndCache(latestRemoteStories, delIds);
+      if (latestPublicStories.length > 0 || latestWriterStories.length > 0 || delIds.size > 0) {
+        emitMergedRemote();
       }
     });
 
+    const handleListenerError = (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: string }).code) : '';
+      if (code === 'permission-denied' || msg.includes('PERMISSION_DENIED') || msg.includes('Missing or insufficient permissions')) {
+        setCloudStatus({
+          type: 'error',
+          text: formatFirebaseCloudError(err, language === 'id'),
+        });
+      }
+    };
+
     const isCloudAdmin = Boolean(firebaseUser && isFirebaseAdminUser());
     const unsubStories = isCloudAdmin
-      ? subscribeAdminStories((list) => {
-          latestRemoteStories = list;
-          mergeWithBuiltInAndCache(list, latestDeletedIds);
-        })
-      : subscribePublishedStories((pubList) => {
-          latestRemoteStories = pubList;
-          mergeWithBuiltInAndCache(pubList, latestDeletedIds);
-        });
+      ? subscribeAdminStories(
+          (list) => {
+            latestPublicStories = list;
+            emitMergedRemote();
+          },
+          handleListenerError
+        )
+      : subscribePublishedStories(
+          (pubList) => {
+            latestPublicStories = pubList;
+            emitMergedRemote();
+          },
+          handleListenerError
+        );
 
     let unsubWriterOwn: (() => void) | undefined;
     if (!isCloudAdmin && firebaseUser && firebaseUser.emailVerified && currentUser?.role === 'writer') {
-      unsubWriterOwn = subscribeWriterStories(firebaseUser.uid, (ownList) => {
-        const byId = new Map<string, Story>();
-        latestRemoteStories.forEach((s) => byId.set(s.id, s));
-        ownList.forEach((s) => byId.set(s.id, s));
-        mergeWithBuiltInAndCache(Array.from(byId.values()), latestDeletedIds);
-      });
+      unsubWriterOwn = subscribeWriterStories(
+        firebaseUser.uid,
+        (ownList) => {
+          latestWriterStories = ownList;
+          emitMergedRemote();
+        },
+        handleListenerError
+      );
     }
 
     let unsubAdminUsers: (() => void) | undefined;
@@ -335,19 +362,29 @@ export default function App() {
             ? ` Catatan: ${result.unpublishedTitles.length} buku belum berstatus Published (${result.unpublishedTitles.slice(0, 3).join(', ')}) sehingga belum tampil di katalog publik.`
             : ` Note: ${result.unpublishedTitles.length} story/stories are not Published yet.`
           : '';
+      const failNote =
+        result.failed > 0
+          ? isIndo
+            ? ` ${result.failed} buku gagal diunggah ke Firebase (${formatFirebaseCloudError(result.firstError, true)}).`
+            : ` ${result.failed} story/stories failed to upload (${formatFirebaseCloudError(result.firstError, false)}).`
+          : '';
       setCloudStatus({
-        type: result.failed > 0 || rulesOutdated ? 'warning' : 'success',
+        type: result.failed > 0 ? 'error' : rulesOutdated ? 'warning' : 'success',
         text: isIndo
           ? `${
               result.uploaded > 0
                 ? `Sinkronisasi selesai: ${result.uploaded} buku berhasil disimpan ke Firestore (lecrin-novel).`
+                : result.failed > 0
+                ? 'Sinkronisasi buku ke Firestore gagal.'
                 : 'Semua buku sudah tersinkronisasi dengan Cloud Firestore (lecrin-novel).'
-            }${extraInfo}${rulesNote}${unpubNote}`
+            }${failNote}${extraInfo}${rulesNote}${unpubNote}`
           : `${
               result.uploaded > 0
                 ? `Sync complete: ${result.uploaded} stories saved to Firestore (lecrin-novel).`
+                : result.failed > 0
+                ? 'Story sync to Firestore failed.'
                 : 'All stories are already synced with Cloud Firestore.'
-            }${extraInfo}${rulesNote}${unpubNote}`,
+            }${failNote}${extraInfo}${rulesNote}${unpubNote}`,
       });
     } catch (err) {
       console.error('Manual Cloud Sync error:', err);
@@ -401,19 +438,29 @@ export default function App() {
             ? ` Catatan: ${result.unpublishedTitles.length} buku masih berstatus Draft/Review (${result.unpublishedTitles.slice(0, 3).join(', ')}) — klik Publish di menu Books agar tampil di Vercel.`
             : ` Note: ${result.unpublishedTitles.length} story/stories are still Draft/Review — publish them in Books to show on Vercel.`
           : '';
+      const failNote =
+        result.failed > 0
+          ? isIndo
+            ? ` ${result.failed} buku gagal diunggah (${formatFirebaseCloudError(result.firstError, true)}).`
+            : ` ${result.failed} story/stories failed to upload (${formatFirebaseCloudError(result.firstError, false)}).`
+          : '';
       setCloudStatus({
-        type: result.failed > 0 || rulesOutdated ? 'warning' : 'success',
+        type: result.failed > 0 ? 'error' : rulesOutdated ? 'warning' : 'success',
         text: isIndo
           ? `${
               result.uploaded > 0
                 ? `Terhubung ke lecrin-novel (${email}) — ${result.uploaded} buku berhasil disinkronkan${extraInfo}`
+                : result.failed > 0
+                ? `Terhubung ke lecrin-novel (${email}) — unggah buku gagal${extraInfo}`
                 : `Terhubung ke lecrin-novel (${email}) — seluruh katalog sudah tersinkron${extraInfo}`
-            }${rulesNote}${unpubNote}`
+            }${failNote}${rulesNote}${unpubNote}`
           : `${
               result.uploaded > 0
                 ? `Connected to lecrin-novel (${email}) — ${result.uploaded} stories synced${extraInfo}`
+                : result.failed > 0
+                ? `Connected to lecrin-novel (${email}) — story upload failed${extraInfo}`
                 : `Connected to lecrin-novel (${email}) — catalog is synced${extraInfo}`
-            }${rulesNote}${unpubNote}`,
+            }${failNote}${rulesNote}${unpubNote}`,
       });
     } catch (err) {
       console.error('Google Cloud Sync sign-in error:', err);
@@ -431,7 +478,21 @@ export default function App() {
   useEffect(() => {
     if (firebaseUser && firebaseUser.emailVerified && (currentUser?.role === 'admin' || currentUser?.role === 'writer')) {
       const ownerAuthorId = currentUser.role === 'writer' ? (currentUser.authorId || currentUser.id) : undefined;
-      syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId).catch(() => {});
+      syncStoriesToFirestore(stories, remoteDeletedIds, ownerAuthorId)
+        .then((res) => {
+          if (res.failed > 0 && res.firstError) {
+            setCloudStatus({
+              type: 'error',
+              text: formatFirebaseCloudError(res.firstError, language === 'id'),
+            });
+          }
+        })
+        .catch((err) => {
+          setCloudStatus({
+            type: 'error',
+            text: formatFirebaseCloudError(err, language === 'id'),
+          });
+        });
       if (currentUser.role === 'admin' && isFirebaseAdminUser()) {
         const sig = JSON.stringify({
           u: allUsers.map((u) => `${u.id}:${u.status}:${u.role}:${u.lastLogin}`),
@@ -902,9 +963,35 @@ export default function App() {
       return updated;
     });
 
-    saveStoryToFirestore(scopedStory).catch((err) => {
-      console.error('Failed to sync new story to Firestore:', err);
-    });
+    const isIndo = language === 'id';
+    const bookLabel = scopedStory.titleId || scopedStory.title;
+    saveStoryToFirestore(scopedStory)
+      .then((saved) => {
+        if (!saved) {
+          setCloudStatus({
+            type: 'warning',
+            text: isIndo
+              ? `«${bookLabel}» baru tersimpan di browser ini dan BELUM masuk ke Firebase (stories) karena Sync Cloud belum dihubungkan. Klik "Hubungkan Sync Cloud" di kanan atas untuk mengunggahnya ke Firebase.`
+              : `"${scopedStory.title}" was only saved locally and NOT sent to Firebase because Cloud Sync is not connected. Click "Enable Cloud Sync" above to upload it.`,
+          });
+        } else {
+          setCloudStatus({
+            type: 'success',
+            text: isIndo
+              ? `«${bookLabel}» berhasil disimpan ke Firebase Firestore (koleksi stories).`
+              : `"${scopedStory.title}" saved to Firebase Firestore (stories collection).`,
+          });
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to sync new story to Firestore:', err);
+        setCloudStatus({
+          type: 'error',
+          text: isIndo
+            ? `Gagal menyimpan «${bookLabel}» ke Firebase (stories): ${formatFirebaseCloudError(err, true)}`
+            : `Failed saving "${scopedStory.title}" to Firebase (stories): ${formatFirebaseCloudError(err, false)}`,
+        });
+      });
   };
 
   // Story Management (Update story: Admin reviews/manages all; Writer updates only own stories)
@@ -968,9 +1055,35 @@ export default function App() {
       setNotifications((prev) => [notif, ...prev]);
     }
 
-    saveStoryToFirestore(sanitizedStory).catch((err) => {
-      console.error('Failed to sync updated story to Firestore:', err);
-    });
+    const isIndo = language === 'id';
+    const bookLabel = sanitizedStory.titleId || sanitizedStory.title;
+    saveStoryToFirestore(sanitizedStory)
+      .then((saved) => {
+        if (!saved) {
+          setCloudStatus({
+            type: 'warning',
+            text: isIndo
+              ? `Perubahan «${bookLabel}» baru tersimpan di browser ini dan BELUM masuk ke Firebase karena Sync Cloud belum aktif. Klik "Hubungkan Sync Cloud" di atas.`
+              : `Updates to "${sanitizedStory.title}" were saved locally only because Cloud Sync is not connected.`,
+          });
+        } else {
+          setCloudStatus({
+            type: 'success',
+            text: isIndo
+              ? `Perubahan «${bookLabel}» berhasil disinkronkan ke Firebase Firestore (stories).`
+              : `Updates to "${sanitizedStory.title}" synced to Firebase Firestore.`,
+          });
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to sync updated story to Firestore:', err);
+        setCloudStatus({
+          type: 'error',
+          text: isIndo
+            ? `Gagal memperbarui «${bookLabel}» di Firebase: ${formatFirebaseCloudError(err, true)}`
+            : `Failed updating "${sanitizedStory.title}" in Firebase: ${formatFirebaseCloudError(err, false)}`,
+        });
+      });
   };
 
   // Delete Book (Admin can delete any story; Writer can delete only own stories)
@@ -1005,6 +1118,10 @@ export default function App() {
 
     deleteStoryFromFirestore(storyId).catch((err) => {
       console.error('Failed to delete story from Firestore:', err);
+      setCloudStatus({
+        type: 'error',
+        text: formatFirebaseCloudError(err, language === 'id'),
+      });
     });
   };
 
